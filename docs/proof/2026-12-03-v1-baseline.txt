@@ -1,0 +1,77 @@
+Shared Agent Memory · v1 本机验收记录
+开始 2026-12-03 01:16:40 +08:00
+commit 1be75ee9aa9b1355988cbf35cbd51e31be0cbf82
+macOS 26.5.2 arm64 · Node v26.13.1 · npm 11.20.0
+存储 local · 隔离临时目录 · HTTP 仅监听回环地址 · 号码认证使用本机 mock
+保留命令、PASS 行、套件汇总、退出码。动态凭证、测试正文、对象 ID、临时目录均省略。
+
+$ npm run check
+exit 0
+
+$ npm test
+PASS: Agent A 登录
+PASS: Agent B 登录（同一用户）
+PASS: 错误验证码被拒绝
+PASS: Agent A 写入私有 Memory
+PASS: Agent A 读取并解密
+PASS: Agent A 列表
+PASS: Agent B 不能读 Agent A 私有空间
+PASS: Agent A 写入共享空间
+PASS: Agent B 读取共享空间
+PASS: Agent A 登出
+PASS: 登出后 token 失效
+PASS: 磁盘上不含明文 Memory
+12 checks passed (store=local)
+exit 0
+
+$ npm run test:remote
+PASS: 健康检查
+PASS: Agent A 手机号登录
+PASS: Agent B 手机号登录（同一用户）
+PASS: 错误验证码被拒绝
+PASS: A 写入私有 Memory
+PASS: A 登录后解密读取
+PASS: A 列表返回且不泄露明文
+PASS: B 不能读 A 的私有空间
+PASS: B 不能列 A 的私有空间
+PASS: A 写入共享空间
+PASS: B 读取共享空间
+PASS: B 写入共享空间
+PASS: A 读取 B 写入的共享 Memory
+PASS: 篡改 token 被拒绝
+PASS: A 登出
+PASS: A 登出后 token 立即失效
+PASS: B 的会话不受 A 登出影响
+PASS: A 重新登录后仍能解密旧 Memory
+RESULT: 18 passed, 0 failed
+exit 0
+
+$ npm run test:agent-decrypt
+PASS: A 登录
+PASS: B 登录（同一用户）
+PASS: A 写入私有 Memory
+PASS: A 登录后申请到 SpaceKey
+PASS: A 拉取到密文记录
+PASS: A 用 SpaceKey 本地解密成功
+PASS: 密文记录不含明文
+PASS: B 申请 A 私有空间密钥被拒绝
+PASS: B 拉取 A 私有空间密文被拒绝
+PASS: 篡改 token 申请密钥被拒绝
+PASS: B 可申请共享空间密钥
+PASS: A 登出
+PASS: A 登出后无法再申请密钥
+RESULT: 13 passed, 0 failed
+exit 0
+
+$ npm run test:mobilecloud
+PASS: 号码认证 token 换号登录
+PASS: 同一手机号映射到同一 userId
+PASS: 无效号码认证 token 被拒绝
+PASS: 缺少 token 被拒绝
+PASS: 登录后写入 Memory
+PASS: 登录后读取并解密 Memory
+RESULT: 6 passed, 0 failed
+exit 0
+
+合计 49 项通过，0 项失败；语法检查通过。
+结束 2026-12-03 01:16:41 +08:00

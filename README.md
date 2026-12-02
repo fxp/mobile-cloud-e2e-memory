@@ -1,8 +1,16 @@
 # Mobile Cloud E2E Memory
 
-> 面向 AI Agent 的用户 Memory 参考实现：手机号登录、Agent 隔离、AES-256-GCM 信封加密、登录后受控发放密钥、可切换存储后端。
+> 移动云上的 Shared Agent Memory 参考实现。v2 在用户设备授权 Agent、加解密和召回记忆，ECS 保存密文对象。v1 保留手机号登录、共享空间和受控发钥流程。
 >
-> **Status: reference / POC.** 这不是严格 E2EE，也不是生产加固版本。部署真实用户数据前请阅读 [SECURITY.md](SECURITY.md)。
+> **v1 Status: reference / POC.** v1 不是严格 E2EE，也不是生产加固版本。部署真实用户数据前请阅读 [SECURITY.md](SECURITY.md)。
+
+## 出行偏好 · 本机 Vault（v2）
+
+在 Mac 上运行 `npm run travel`，打开终端给出的私有入口。用户可以授予 A 写入出行偏好、授予 B 读取，并随时撤销。B 在新会话的行程任务中自动召回；设备钥匙串持钥，独立存储服务只接收密文。验收命令为 `npm run test:travel`。[图文使用手册与实测证据](docs/TRAVEL-VAULT.md)
+
+部署到移动云时，在 ECS 上安装专用 systemd 服务，使用云盘保存密文；Mac 通过 SSH 隧道连接。每个实例配对一个用户 Vault。云端 API 为 `PUT/GET /v2/objects/<id>`，由 Vault 使用同步凭证调用。本机链路已验收，v2 的目标 ECS 分机验收按部署文档执行。[移动云 ECS v2 方案与部署步骤](docs/MOBILE-CLOUD-V2.md)
+
+## 手机号登录与共享空间（v1）
 
 一个 Node.js 18+、无构建步骤的最小实现：
 
@@ -22,7 +30,7 @@
 
 ---
 
-## Features
+## Features · v1
 
 - **Phone login**: dev OTP for local tests; 移动云号码认证 adapter via `PHONE_AUTH_URL`.
 - **Agent isolation**: each Agent gets a `private:<agentId>` space; shared spaces require explicit membership.
@@ -35,7 +43,7 @@
 
 ---
 
-## Architecture
+## Architecture · v1
 
 ```mermaid
 flowchart LR
@@ -66,7 +74,7 @@ MK (KMS or local master.key)
 
 ---
 
-## Quick start
+## Quick start · v1
 
 ### Local
 
@@ -121,7 +129,7 @@ Expected: **12 + 18 + 13 + 6 = 49 checks**. Details and evidence:
 
 ---
 
-## API
+## API · v1
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -143,7 +151,7 @@ Spaces:
 
 ---
 
-## Storage backends
+## Storage backends · v1
 
 | Store | Env | Notes |
 |---|---|---|
@@ -162,7 +170,7 @@ Spaces:
 
 ---
 
-## Security model (read this)
+## Security model (read this) · v1
 
 **This is not strict end-to-end encryption.** The server holds the master key
 (or can use KMS) and the server-side read endpoint can decrypt. The accurate
@@ -192,6 +200,8 @@ passkey) or run the Agent in a TEE. See [SECURITY.md](SECURITY.md).
 
 | Doc | Contents |
 |---|---|
+| [移动云 ECS v2 部署](docs/MOBILE-CLOUD-V2.md) | Mac/ECS 职责、systemd、SSH 配对、现场验收和更新 |
+| [v2 图文使用手册](docs/TRAVEL-VAULT.md) | 按类别授权、出行偏好写入、跨会话召回、撤销和证据 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | architecture + sequence diagrams, completed/pending matrix |
 | [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | real deployment timeline, failures, evidence |
 | [docs/E2E.md](docs/E2E.md) | 49-check acceptance details |

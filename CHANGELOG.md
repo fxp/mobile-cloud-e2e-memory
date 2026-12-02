@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Single-user travel Vault with macOS Keychain encryption, separate write/read grants for two local agents, automatic recall in new sessions, and immediate revocation.
+- Mobile Cloud ECS ciphertext relay deployment guide, systemd unit, illustrated user guide, and redacted acceptance evidence.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added

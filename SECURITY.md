@@ -21,7 +21,11 @@ the repository profile. Include:
 
 We will acknowledge receipt and coordinate a fix and disclosure.
 
-## Threat model and known limitations
+## v2 travel Vault
+
+The single-user travel workflow uses a fresh device-only key in the macOS Keychain and a separate ciphertext service. The device enforces grants on each operation. The relay receives padded authenticated ciphertext, opaque IDs, and transport metadata. The local control page, device OS, browser, and built-in workers are trusted. Running the relay on the same Mac shares the OS trust boundary. Revocation governs subsequent disclosure. Previously delivered plaintext and historical ciphertext have separate lifecycles. See the [operating guide and verification evidence](docs/TRAVEL-VAULT.md).
+
+## v1 threat model and known limitations
 
 This project is a **reference implementation**, not a production-hardened
 service. Read this before deploying it with real user data.

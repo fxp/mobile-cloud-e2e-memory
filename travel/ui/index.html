@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>出行偏好 · 记忆权限</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><main>
+<header><div><p class="eyebrow">本机记忆保险库</p><h1>出行偏好</h1></div><span class="local">本地处理</span></header>
+<section aria-labelledby="perm"><h2 id="perm">记忆权限</h2><p>选择哪些助手可以保存或使用你的出行偏好。关闭权限会立即影响下一次调用。</p>
+<div class="tablewrap"><table><thead><tr><th>助手与用途</th><th>读取</th><th>写入</th></tr></thead><tbody>
+<tr><th>生活助手 A<small>保存你主动告诉它的交通偏好</small></th><td aria-label="不申请读取">—</td><td><label class="switch"><input id="grantA" type="checkbox" aria-label="允许生活助手 A 写入出行偏好" disabled><span></span></label></td></tr>
+<tr><th>旅行助手 B<small>规划行程时查阅当前偏好</small></th><td><label class="switch"><input id="grantB" type="checkbox" aria-label="允许旅行助手 B 读取出行偏好" disabled><span></span></label></td><td aria-label="不申请写入">—</td></tr>
+</tbody></table></div><div id="grantStatus" role="status">正在连接本机保险库…</div></section>
+<div class="agents"><section aria-labelledby="a"><h2 id="a">生活助手 A</h2><form id="remember"><label for="mode">优先交通方式</label><select id="mode"><option value="rail">铁路</option><option value="air">飞机</option><option value="car">自驾</option></select><label for="note">出行备注（选填）</label><input id="note" maxlength="60" placeholder="例如：尽量直达"><button id="save" disabled>保存出行偏好</button></form><output id="saved" aria-live="polite"></output></section>
+<section aria-labelledby="b"><div class="sessionhead"><h2 id="b">旅行助手 B</h2><button id="newSession" class="secondary" disabled>新建会话</button></div><div id="sessionState" class="session">尚未开始会话</div><form id="plan"><label for="task">行程任务</label><input id="task" maxlength="120" placeholder="例如：周五去杭州" required><button id="submitTask" disabled>规划行程</button></form><output id="answer" aria-live="polite"></output></section></div>
+</main></body></html>

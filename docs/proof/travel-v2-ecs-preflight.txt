@@ -1,0 +1,10 @@
+移动云 v2 部署预检 · 本地 Linux 虚拟机
+2026-12-03T01:45:58+08:00
+Mac Vault / 真实 macOS 钥匙串 → OpenSSH 本地端口转发 → Ubuntu 24.04.4 VM / Node 22 密文容器
+Ubuntu systemd 255：systemd-analyze verify deploy/systemd/travel-memory-relay.service 通过。
+Linux 容器运行 v2 自动化：9 个场景全部通过。
+SSH 隧道无凭证探测：HTTP 401。
+通过隧道 A 写入、B 新会话读取并匹配合成标记；撤销后同一会话、新会话均返回空。
+Linux 密文日志：PUT 200 × 1，GET 200 × 1；两次撤销后读取均无额外 GET。
+Linux 磁盘：1 个 v2 对象，字段 data/iv/tag/v，载荷 1024 字节，测试正文与类别命中 0。
+移动云 ECS 实例现场验收仍待执行。

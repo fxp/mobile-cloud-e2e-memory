@@ -1,4 +1,11 @@
-# 移动云 ECS 部署说明（Agent Memory POC）
+# 移动云 ECS 部署说明
+
+| 方案 | 云上进程与数据 | 入口 |
+|---|---|---|
+| v2 出行偏好 | `travel-memory-relay` 在 8792 接收设备端加密的对象；数据保存在专用云盘目录 | [安装、配对 Mac、验收与更新](MOBILE-CLOUD-V2.md) |
+| v1 手机号与共享空间 | `ecloud-poc` 在 8787 处理登录和服务端加解密；数据在原 v1 目录 | 下文为原 ECS 实验的运行说明 |
+
+## v1 已有环境
 
 > 实例：`<INSTANCE_NAME>` / `<INSTANCE_ID>`
 > 公网 IP：`<ECS_PUBLIC_IP>`
@@ -114,22 +121,16 @@ DATA_DIR=./data
 
 ## 6. 更新代码
 
-本地打包（排除 node_modules / data / .env / 图片）：
+从已克隆仓库的根目录执行增量同步。保留服务器上的配置、密钥和云盘数据，`rsync` 只复制代码改动。下面沿用已有 v1 的 SSH 身份和安装目录。
 
-```bash
-tar czf - -C "/Users/chopinfeng/Documents/Default Project" \
-  --exclude='ecloud-poc/node_modules' \
-  --exclude='ecloud-poc/data' \
-  --exclude='ecloud-poc/.env' \
-  --exclude='ecloud-poc/*.png' \
-  ecloud-poc \
-| ssh -i ~/.ssh/ecloud_rsa -o StrictHostKeyChecking=no root@<ECS_PUBLIC_IP> \
-  "rm -rf /opt/ecloud-poc && tar xzf - -C /opt"
+```sh
+rsync -az -e 'ssh -i ~/.ssh/ecloud_rsa' \
+  --exclude='.git/' --exclude='node_modules/' --exclude='data/' --exclude='.env*' \
+  ./ 'root@<ECS_PUBLIC_IP>:/opt/ecloud-poc/'
 ```
 
-然后重建 `.env`、`npm install`、重启服务。
+在 ECS 上进入 `/opt/ecloud-poc`，按需安装依赖，然后运行 `systemctl restart ecloud-poc`。v2 的独立更新流程见[移动云 v2 部署方案](MOBILE-CLOUD-V2.md)。
 
-> 注意：不要覆盖 `/opt/ecloud-poc/data`，否则会丢失 master key 和已存密文。
 
 ---
 
