@@ -31,7 +31,7 @@ RUN set -eux; \
 COPY . .
 
 # 服务定义 + 数据目录（PVC 会挂到 /mnt/data）
-COPY rootfs/ /
+COPY deploy/oas/rootfs/ /
 RUN set -eux; \
     chmod 0755 /etc/oas/services/agent-memory/run; \
     mkdir -p /mnt/data
