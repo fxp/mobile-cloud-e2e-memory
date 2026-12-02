@@ -1,0 +1,13 @@
+
+> mobile-cloud-e2e-memory@0.1.0 test:mobilecloud
+> node test/e2e-mobilecloud.js
+
+base=http://127.0.0.1:36433 mock=19999
+PASS: 号码认证 token 换号登录
+PASS: 同一手机号映射到同一 userId
+PASS: 无效号码认证 token 被拒绝
+PASS: 缺少 token 被拒绝
+PASS: 登录后写入 Memory
+PASS: 登录后读取并解密 Memory
+
+RESULT: 6 passed, 0 failed

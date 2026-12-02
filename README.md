@@ -195,6 +195,7 @@ passkey) or run the Agent in a TEE. See [SECURITY.md](SECURITY.md).
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | architecture + sequence diagrams, completed/pending matrix |
 | [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | real deployment timeline, failures, evidence |
 | [docs/E2E.md](docs/E2E.md) | 49-check acceptance details |
+| [docs/MINIMAL-PATH-PROOF.md](docs/MINIMAL-PATH-PROOF.md) | minimal-path proof with screenshots and runtime evidence |
 | [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md) | what is still missing for production / strict E2EE |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | ECS deploy, systemd, SSH tunnel |
 | [docs/PITFALLS.md](docs/PITFALLS.md) | full pitfall log |

@@ -1,0 +1,13 @@
+== service
+active
+== health
+{"ok":true,"store":"local","authMode":"dev","time":"2026-12-02T16:35:25.955Z"}
+== at rest
+NO_PLAINTEXT
+== ciphertext
+file=/opt/ecloud-poc/data/objects/u/<USER_ID_B64>/s/cHJpdmF0ZTphZ2VudC1h/<MEMORY_ID>.json
+{"v":1,"alg":"A256GCM","aad":{"u":"<USER_ID_HASH>","s":"private:agent-a","m":"<MEMORY_ID>","v":1},"iv":"vRJzDG8SjaVqjDk2","tag":"HPp7yx1Ujo0SyCeo7jZ9Ww==","data":"87wXhjVwM3qfJLj3aZYgsU9fgBlDa3STiF5tmw4=","meta":{"createdAt":"2026-12-02T16:35:14.999Z","agentId":"agent-a","by
+== restart
+active
+== relogin read
+{"id":"<MEMORY_ID>","space":"private:agent-a","content":"<TEST_SECRET>","createdAt":"2026-12-02T16:35:14.999Z","agentId":"agent-a","tags":["e2e"]}

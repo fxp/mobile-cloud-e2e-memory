@@ -6,5 +6,6 @@ node_modules/
 coverage/
 *.log
 *.png
+!docs/proof/*.png
 tmp-*
 .DS_Store*.tgz

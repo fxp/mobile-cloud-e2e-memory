@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin:0; background:#0b1020; color:#d7e0ea; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.page { max-width: 1440px; margin: 0 auto; padding: 44px 52px 52px; }
+.top { display:flex; align-items:flex-start; justify-content:space-between; gap:28px; margin-bottom: 26px; }
+h1 { margin:0 0 8px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 32px; letter-spacing:-.02em; color:#f1f7ff; }
+.sub { margin:0; color:#8fa3ba; font-size:13.5px; line-height:1.6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.badge { flex:none; border:1px solid #1f6f43; background:#0e2a1b; color:#86efac; padding:10px 16px; border-radius:999px; font-size:14px; font-weight:700; }
+.badge small { display:block; font-weight:400; color:#6ee7b7; font-size:11px; margin-top:2px; }
+.grid { display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
+.card { background:#0f172a; border:1px solid #223049; border-radius:14px; padding:16px 18px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.card.full { grid-column: 1 / -1; }
+h2 { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size:14px; color:#93c5fd; letter-spacing:.01em; }
+.cmd { margin:6px 0 12px; color:#64748b; font-size:11.5px; }
+pre { margin:0; white-space:pre-wrap; word-break:break-word; font-size:12.2px; line-height:1.62; color:#cbd5e1; }
+.pass { color:#86efac; font-weight:700; }
+.ok { color:#86efac; font-weight:700; }
+.fail { color:#fca5a5; }
+.footer { margin-top:22px; color:#64748b; font-size:11.5px; display:flex; justify-content:space-between; gap:20px; }
+.note { color:#94a3b8; font-size:12px; margin:10px 0 0; line-height:1.6; }
+</style></head><body><div class="page">
+
+<div class="top">
+  <div>
+    <h1>Minimal Path Proof</h1>
+    <p class="sub">移动云 E2E Memory · phone login → agent isolation → encrypted write → login-gated key release → decrypt → logout<br/>Captured from a clean Ubuntu 22.04 / 2C2G deployment. No account IDs, public IPs, or credentials are shown.</p>
+  </div>
+  <div class="badge">49 / 49<small>checks passed</small></div>
+</div>
+<div class="grid">
+  <div class="card full"><h2>Runtime proof · service, at-rest ciphertext, restart persistence</h2><div class="cmd">systemctl / curl / grep / restart / relogin read</div><pre>== service
+<span class="ok">active</span>
+== health
+{"ok":true,"store":"local","authMode":"dev","time":"2026-12-02T16:35:25.955Z"}
+== at rest
+<span class="ok">NO_PLAINTEXT</span>
+== ciphertext
+file=/opt/ecloud-poc/data/objects/u/&lt;USER_ID_B64&gt;/s/cHJpdmF0ZTphZ2VudC1h/&lt;MEMORY_ID&gt;.json
+{"v":1,"alg":"A256GCM","aad":{"u":"&lt;USER_ID_HASH&gt;","s":"private:agent-a","m":"&lt;MEMORY_ID&gt;","v":1},"iv":"vRJzDG8SjaVqjDk2","tag":"HPp7yx1Ujo0SyCeo7jZ9Ww==","data":"87wXhjVwM3qfJLj3aZYgsU9fgBlDa3STiF5tmw4=","meta":{"createdAt":"2026-12-02T16:35:14.999Z","agentId":"agent-a","by
+== restart
+<span class="ok">active</span>
+== relogin read
+{"id":"&lt;MEMORY_ID&gt;","space":"private:agent-a","content":"&lt;TEST_SECRET&gt;","createdAt":"2026-12-02T16:35:14.999Z","agentId":"agent-a","tags":["e2e"]}
+</pre></div>
+</div>
+<p class="note">The ciphertext record contains only <b>iv / tag / data / aad / meta</b>; no plaintext content. After a service restart, the same Memory decrypts successfully because master key and ciphertext live on the persistent disk.</p>
+<div class="footer"><span>At rest: NO_PLAINTEXT · Restart: active · Relogin read: OK</span><span>2026-12-02 · 移动云 ECS</span></div>
+</div></body></html>
