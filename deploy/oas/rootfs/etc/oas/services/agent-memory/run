@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# rootfs/etc/oas/services/agent-memory/run
+#
+# OAS supervisor 只要求一件事：进程在前台，用 exec 交接。
+set -euo pipefail
+
+export NODE_ENV=production
+
+# OAS 里 PORT 是平台保留变量；未注入时默认 8080，需与镜像 EXPOSE、控制台服务端口一致。
+export PORT="${PORT:-8080}"
+
+# 密文与 master.key 落在挂载盘上，停/释放实例不丢，删除实例才丢。
+export DATA_DIR="${DATA_DIR:-/mnt/data}"
+
+# local | eos | mysql，默认本地盘
+export STORE="${STORE:-local}"
+
+mkdir -p "$DATA_DIR"
+
+echo "[agent-memory] listen=:${PORT} data=${DATA_DIR} store=${STORE}"
+exec node /app/server.js
