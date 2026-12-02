@@ -26,8 +26,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - systemd deployment, SSH tunnel access, and at-rest/persistence checks.
 - Documentation: architecture, experiment log, acceptance, deployment,
   pitfalls, gap analysis.
-- MIT license, contribution guide, security policy, code of conduct, CI,
-  Dockerfile, and compose file.
+- MIT license, contribution guide, security policy, code of conduct,
+  Dockerfile, compose file, and GitHub issue/PR templates.
 
 ### Security notes
 

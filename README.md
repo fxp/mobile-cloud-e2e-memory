@@ -219,7 +219,7 @@ passkey) or run the Agent in a TEE. See [SECURITY.md](SECURITY.md).
 ├── docs/                  # architecture, experiment, acceptance, gaps
 ├── Dockerfile
 ├── docker-compose.yml
-└── .github/workflows/ci.yml
+└── .github/               # issue / PR templates
 ```
 
 ---
