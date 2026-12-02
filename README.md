@@ -116,6 +116,10 @@ docker compose up --build
 # data is persisted in ./data
 ```
 
+### OAS（移动智能体运行时）
+
+镜像基于公共镜像 `oas-common` 构建，可获得平台的 VNC / SSH 终端 / 文件管理；服务端口固定 `8080`，数据落 `/mnt/data`，启动由 `/etc/oas/services/agent-memory/run` 接管（不写 CMD/ENTRYPOINT）。构建、环境变量、验收命令与限制见 [deploy/oas/README.md](deploy/oas/README.md)。
+
 ### Tests
 
 ```bash

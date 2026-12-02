@@ -4,6 +4,7 @@
  * 无第三方依赖，Node >= 18 直接运行。
  */
 const http = require('http');
+const pkg = require('./package.json');
 const config = require('./config');
 const {
   verifyToken,
@@ -90,6 +91,26 @@ async function handle(req, res) {
       'Access-Control-Allow-Headers': 'Authorization,Content-Type',
     });
     return res.end();
+  }
+
+  // 根路径给一个可读的服务信息页：容器平台（如 OAS）常用 / 做存活探测，
+  // 直接 404 会被判定为不健康。
+  if (method === 'GET' && path === '/') {
+    return send(res, 200, {
+      service: 'mobile-cloud-e2e-memory',
+      version: pkg.version,
+      ok: true,
+      store: config.store,
+      authMode: config.authMode,
+      endpoints: [
+        'GET /health',
+        'POST /v1/auth/login',
+        'POST /v1/auth/logout',
+        'GET /v1/whoami',
+        'POST /v1/memory',
+        'GET /v1/memory?space=',
+      ],
+    });
   }
 
   if (method === 'GET' && path === '/health') {
