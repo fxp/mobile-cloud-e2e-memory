@@ -13,6 +13,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 - Single-user travel Vault with macOS Keychain encryption, separate write/read grants for two local agents, automatic recall in new sessions, and immediate revocation.
 - Mobile Cloud ECS ciphertext relay deployment guide, systemd unit, illustrated user guide, and redacted acceptance evidence.
+- OpenCode skill `.opencode/skills/mobile-cloud-e2e-memory/` covering the v1 minimal path, with architecture, pitfalls, deployment, acceptance, case study, and gap-analysis references.
+- `docs/MINIMAL-PATH-PROOF.md` with screenshots and captured runtime evidence.
 
 ## [0.1.0] - 2026-12-03
 

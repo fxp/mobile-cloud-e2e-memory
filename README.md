@@ -216,6 +216,13 @@ passkey) or run the Agent in a TEE. See [SECURITY.md](SECURITY.md).
 
 ---
 
+## Agent Skill
+
+This repo ships an OpenCode skill at
+`.opencode/skills/mobile-cloud-e2e-memory/`. It covers the v1 minimal path
+(phone login, envelope encryption, login-gated key release) and can be loaded
+with `@mobile-cloud-e2e-memory` when using OpenCode in this repo.
+
 ## Documentation
 
 | Doc | Contents |
