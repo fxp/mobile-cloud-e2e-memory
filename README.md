@@ -37,6 +37,7 @@
 ## Features · v1
 
 - **MemoryKit standard**: HealthKit-style typed memory (`mk.type.*`) with per-type, per-Agent read/write grants. See [docs/MEMORYKIT.md](docs/MEMORYKIT.md).
+- **OAS-ready**: runs on 移动云 OAS with VNC/SSH; two-agent end-to-end verified. See [docs/OAS-ARCHITECTURE.md](docs/OAS-ARCHITECTURE.md) and [docs/REPORT-OAS-LATEST.md](docs/REPORT-OAS-LATEST.md).
 - **Phone login**: dev OTP for local tests; 移动云号码认证 adapter via `PHONE_AUTH_URL`.
 - **Agent isolation**: each Agent gets a `private:<agentId>` space; shared spaces require explicit membership.
 - **Envelope encryption**: `MK -> UMK -> SpaceKey -> ItemKey`, HKDF-SHA256 + AES-256-GCM.
@@ -225,6 +226,8 @@ passkey) or run the Agent in a TEE. See [SECURITY.md](SECURITY.md).
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | architecture + sequence diagrams, completed/pending matrix |
 | [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | real deployment timeline, failures, evidence |
 | [docs/MEMORYKIT.md](docs/MEMORYKIT.md) | typed memory standard + per-type authorization model |
+| [docs/OAS-ARCHITECTURE.md](docs/OAS-ARCHITECTURE.md) | 移动云 OAS 上的部署架构、端口/网络约束与运维事实 |
+| [docs/REPORT-OAS-LATEST.md](docs/REPORT-OAS-LATEST.md) | 最新方案在 OAS 上的可完成性验收（含截图） |
 | [docs/E2E.md](docs/E2E.md) | 49-check acceptance details |
 | [docs/MINIMAL-PATH-PROOF.md](docs/MINIMAL-PATH-PROOF.md) | minimal-path proof with screenshots and runtime evidence |
 | [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md) | what is still missing for production / strict E2EE |
