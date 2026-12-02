@@ -1,0 +1,226 @@
+/**
+ * 最小通路 HTTP 服务：
+ *   登录 -> 拿 token -> 写/读 Memory -> 登出
+ * 无第三方依赖，Node >= 18 直接运行。
+ */
+const http = require('http');
+const config = require('./config');
+const {
+  verifyToken,
+  getSession,
+  revokeSession,
+  resolvePhone,
+  login,
+} = require('./lib/auth');
+const {
+  createMemory,
+  readMemory,
+  listMemories,
+  deleteMemory,
+  getMemoryRecord,
+  assertSpace,
+  assertAccess,
+} = require('./lib/memory');
+const { deriveSpaceKey } = require('./lib/crypto');
+
+function send(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Access-Control-Allow-Origin': '*',
+  });
+  res.end(body);
+}
+
+function readBody(req, limit = 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) {
+        reject(Object.assign(new Error('请求体过大'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(Object.assign(new Error('JSON 格式错误'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function authenticate(req) {
+  const h = req.headers.authorization || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  let payload;
+  try {
+    payload = verifyToken(token);
+  } catch (e) {
+    throw Object.assign(new Error(e.message), { status: 401 });
+  }
+  const session = getSession(payload.sid);
+  if (
+    !session ||
+    session.sub !== payload.sub ||
+    session.agent !== payload.agent
+  ) {
+    throw Object.assign(new Error('会话已失效，请重新登录'), { status: 401 });
+  }
+  return { userId: payload.sub, agentId: payload.agent, sid: payload.sid };
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const path = url.pathname;
+  const method = req.method;
+
+  if (method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization,Content-Type',
+    });
+    return res.end();
+  }
+
+  if (method === 'GET' && path === '/health') {
+    return send(res, 200, {
+      ok: true,
+      store: config.store,
+      authMode: config.authMode,
+      time: new Date().toISOString(),
+    });
+  }
+
+  if (method === 'POST' && path === '/v1/auth/login') {
+    const body = await readBody(req);
+    const phone = await resolvePhone({
+      phone: body.phone,
+      code: body.code,
+      phoneToken: body.phone_token,
+    });
+    const result = login({ agentId: body.agent_id, phone });
+    return send(res, 200, result);
+  }
+
+  if (method === 'POST' && path === '/v1/auth/logout') {
+    const ctx = authenticate(req);
+    revokeSession(ctx.sid);
+    return send(res, 200, { ok: true });
+  }
+
+  if (method === 'GET' && path === '/v1/whoami') {
+    const ctx = authenticate(req);
+    return send(res, 200, ctx);
+  }
+
+  // Key Service：登录 + 空间权限校验后，才发放空间子密钥（POC 版，TTL 由会话控制）
+  if (path === '/v1/keys/space' && method === 'POST') {
+    const ctx = authenticate(req);
+    const body = await readBody(req);
+    const space = body.space || `private:${ctx.agentId}`;
+    assertSpace(space);
+    assertAccess(ctx.agentId, space);
+    const key = deriveSpaceKey(ctx.userId, space);
+    return send(res, 200, {
+      space,
+      keyVersion: 1,
+      spaceKey: key.toString('base64'),
+      expiresIn: 300,
+      agentId: ctx.agentId,
+    });
+  }
+
+  if (path === '/v1/memory' && method === 'POST') {
+    const ctx = authenticate(req);
+    const body = await readBody(req);
+    const space = body.space || `private:${ctx.agentId}`;
+    const out = await createMemory({
+      userId: ctx.userId,
+      agentId: ctx.agentId,
+      space,
+      content: body.content,
+      tags: body.tags,
+    });
+    return send(res, 200, out);
+  }
+
+  if (path === '/v1/memory' && method === 'GET') {
+    const ctx = authenticate(req);
+    const space = url.searchParams.get('space') || `private:${ctx.agentId}`;
+    const items = await listMemories({
+      userId: ctx.userId,
+      agentId: ctx.agentId,
+      space,
+    });
+    return send(res, 200, { space, items });
+  }
+
+  const cm = path.match(/^\/v1\/memory\/([^/]+)\/ciphertext$/);
+  if (cm && method === 'GET') {
+    const ctx = authenticate(req);
+    const space = url.searchParams.get('space') || `private:${ctx.agentId}`;
+    const memoryId = decodeURIComponent(cm[1]);
+    const record = await getMemoryRecord({
+      userId: ctx.userId,
+      agentId: ctx.agentId,
+      space,
+      memoryId,
+    });
+    return send(res, 200, { id: memoryId, space, record });
+  }
+
+  const m = path.match(/^\/v1\/memory\/([^/]+)$/);
+  if (m && (method === 'GET' || method === 'DELETE')) {
+    const ctx = authenticate(req);
+    const space = url.searchParams.get('space') || `private:${ctx.agentId}`;
+    const memoryId = decodeURIComponent(m[1]);
+    if (method === 'GET') {
+      const out = await readMemory({
+        userId: ctx.userId,
+        agentId: ctx.agentId,
+        space,
+        memoryId,
+      });
+      return send(res, 200, out);
+    }
+    const out = await deleteMemory({
+      userId: ctx.userId,
+      agentId: ctx.agentId,
+      space,
+      memoryId,
+    });
+    return send(res, 200, out);
+  }
+
+  return send(res, 404, { error: 'Not Found' });
+}
+
+function createServer() {
+  return http.createServer((req, res) => {
+    handle(req, res).catch((err) => {
+      const status = err.status || 500;
+      if (status >= 500) console.error(err);
+      send(res, status, { error: err.message || 'Internal Error' });
+    });
+  });
+}
+
+if (require.main === module) {
+  createServer().listen(config.port, () => {
+    console.log(`agent-memory server: http://127.0.0.1:${config.port}`);
+    console.log(`store=${config.store} auth=${config.authMode}`);
+    if (config.store === 'local') console.log(`data dir: ${config.dataDir}`);
+  });
+}
+
+module.exports = { createServer };

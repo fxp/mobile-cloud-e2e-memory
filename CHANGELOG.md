@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-03
+
+### Added
+
+- Phone-number login (dev OTP) and a 移动云 号码认证 adapter boundary.
+- Agent registry with private and shared memory spaces.
+- Per-user, per-space, per-item key hierarchy:
+  `MK -> UMK -> SpaceKey -> ItemKey` with HKDF.
+- AES-256-GCM envelope encryption with AAD binding user/space/memory/version.
+- Key Service that releases SpaceKey only after token, session, and space
+  permission checks.
+- Agent-side decryption path via `SpaceKey` + local `ItemKey` derivation.
+- Storage adapters: local disk, S3-compatible EOS (SigV4), MySQL.
+- 49 acceptance checks across four suites:
+  - local E2E (12)
+  - remote HTTP (18)
+  - Agent-side decrypt (13)
+  - 号码认证 adapter with mock upstream (6)
+- systemd deployment, SSH tunnel access, and at-rest/persistence checks.
+- Documentation: architecture, experiment log, acceptance, deployment,
+  pitfalls, gap analysis.
+- MIT license, contribution guide, security policy, code of conduct, CI,
+  Dockerfile, and compose file.
+
+### Security notes
+
+- This is a reference/POC implementation, not strict E2EE: the server can
+  decrypt during an authorized session.
+- Default master key is stored on disk; use KMS/HSM or a TEE in production.
+- Dev OTP is fixed; real phone auth requires carrier/business onboarding.

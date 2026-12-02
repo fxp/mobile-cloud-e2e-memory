@@ -1,0 +1,232 @@
+# Mobile Cloud E2E Memory
+
+> 面向 AI Agent 的用户 Memory 参考实现：手机号登录、Agent 隔离、AES-256-GCM 信封加密、登录后受控发放密钥、可切换存储后端。
+>
+> **Status: reference / POC.** 这不是严格 E2EE，也不是生产加固版本。部署真实用户数据前请阅读 [SECURITY.md](SECURITY.md)。
+
+一个 Node.js 18+、无构建步骤的最小实现：
+
+```
+手机号登录（dev OTP / 号码认证适配器）
+  -> token 绑定 Agent + 会话
+  -> Agent 写 Memory：AES-256-GCM 信封加密
+  -> 密文落本地磁盘 / EOS / MySQL
+  -> 登录后 Key Service 发放 SpaceKey
+  -> Agent 本地派生 ItemKey 解密
+  -> 登出：token 与会话立即失效
+```
+
+- 单进程即可跑通，默认零第三方依赖（MySQL 模式需要 `mysql2`）
+- 四套验收共 **49 项**
+- 已在移动云 ECS（Ubuntu 22.04 / 2C2G）实际部署验证
+
+---
+
+## Features
+
+- **Phone login**: dev OTP for local tests; 移动云号码认证 adapter via `PHONE_AUTH_URL`.
+- **Agent isolation**: each Agent gets a `private:<agentId>` space; shared spaces require explicit membership.
+- **Envelope encryption**: `MK -> UMK -> SpaceKey -> ItemKey`, HKDF-SHA256 + AES-256-GCM.
+- **AAD binding**: user + space + memory + version; ciphertext cannot be moved across users/spaces.
+- **Login-gated key release**: Key Service returns SpaceKey only after token, session, and space checks.
+- **Agent-side decrypt**: Agent derives ItemKey locally; server-side read is optional.
+- **Storage adapters**: local disk, S3-compatible EOS (SigV4), MySQL.
+- **Honest security model**: documents exactly what is and is not protected.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[Agent A] --> AUTH[Auth Service]
+  B[Agent B] --> AUTH
+  AUTH --> TOKEN[Token + Session]
+  A --> KEY[Key Service]
+  B --> KEY
+  A --> MEM[Memory Service]
+  B --> MEM
+  KEY -->|SpaceKey after login| A
+  KEY -->|SpaceKey after login| B
+  MEM --> CRYPTO[AES-256-GCM]
+  CRYPTO --> STORE[(Local disk / EOS / MySQL)]
+```
+
+完整架构图、时序图、已完成/待接真实矩阵见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+密钥层级：
+
+```
+MK (KMS or local master.key)
+ └─ UMK      = HKDF(MK, "umk:" + userId)
+     └─ SpaceKey = HKDF(UMK, "space:" + spaceId)
+         └─ ItemKey  = HKDF(SpaceKey, "item:" + memoryId)
+             └─ AES-256-GCM(plaintext, AAD={u,s,m,v:1})
+```
+
+---
+
+## Quick start
+
+### Local
+
+```bash
+git clone <your-fork-url>
+cd mobile-cloud-e2e-memory   # or the directory you cloned into
+cp .env.example .env
+npm run init
+npm start
+# http://127.0.0.1:8787
+```
+
+In another terminal:
+
+```bash
+TOKEN=$(curl -s http://127.0.0.1:8787/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"agent_id":"agent-a","phone":"13800138000","code":"123456"}' \
+  | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).token')
+
+curl -s http://127.0.0.1:8787/v1/memory \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"用户偏好：回答尽量简洁","tags":["preference"]}'
+
+curl -s "http://127.0.0.1:8787/v1/memory?space=private%3Aagent-a" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Docker
+
+```bash
+cp .env.example .env
+docker compose up --build
+# data is persisted in ./data
+```
+
+### Tests
+
+```bash
+npm run check                 # syntax check
+npm test                      # local E2E, 12 checks
+npm run test:mobilecloud      # phone-auth adapter, 6 checks
+
+# with the service running:
+npm run test:remote           # 18 checks
+npm run test:agent-decrypt    # 13 checks
+```
+
+Expected: **12 + 18 + 13 + 6 = 49 checks**. Details and evidence:
+[docs/E2E.md](docs/E2E.md).
+
+---
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/v1/auth/login` | phone + OTP, or `phone_token` via 号码认证 |
+| POST | `/v1/auth/logout` | revoke the session |
+| GET | `/v1/whoami` | current user / Agent |
+| POST | `/v1/memory` | write encrypted Memory |
+| GET | `/v1/memory?space=` | list metadata (no plaintext) |
+| GET | `/v1/memory/:id?space=` | server-side decrypt read |
+| DELETE | `/v1/memory/:id?space=` | delete |
+| POST | `/v1/keys/space` | release SpaceKey after login |
+| GET | `/v1/memory/:id/ciphertext?space=` | ciphertext for Agent-side decrypt |
+| GET | `/health` | health check |
+
+Spaces:
+
+- `private:<agentId>` — only that Agent.
+- `shared:<name>` — explicit membership in `agents.json`.
+
+---
+
+## Storage backends
+
+| Store | Env | Notes |
+|---|---|---|
+| local | `STORE=local` | default, zero dependencies; ciphertext on disk |
+| EOS | `STORE=eos` + `EOS_AK/SK/BUCKET` | S3 SigV4; **EOS AK ≠ cloud account AK** |
+| MySQL | `STORE=mysql` + `MYSQL_URL` | `memory_objects(k, body)`; run `npm run mysql:init` |
+
+移动云账号限制（实测）：
+
+- EOS 对互联网个人用户暂停订购。
+- 云数据库 MySQL 对互联网客户下单被拒。
+- KMS 未订购时报 `CustomerNoOrder`。
+- 个人账号可用 ECS + 本地云盘跑通完整流程。
+
+详见 [docs/PITFALLS.md](docs/PITFALLS.md) 和 [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md)。
+
+---
+
+## Security model (read this)
+
+**This is not strict end-to-end encryption.** The server holds the master key
+(or can use KMS) and the server-side read endpoint can decrypt. The accurate
+description is **server-side envelope encryption + login-gated key release**.
+
+What is protected:
+
+- Memory content is encrypted at rest.
+- Per-user, per-space, per-item keys; AAD prevents ciphertext swapping.
+- Tokens are Agent-bound and session-bound; logout revokes the session.
+- Key Service checks token, session, and space permission before releasing a key.
+
+What is not protected:
+
+- A compromised server or master key can decrypt memory.
+- `data/master.key` is on the host by default; use KMS/HSM or a TEE in production.
+- Dev OTP is fixed; real phone auth needs carrier/business onboarding.
+- Sessions are in process memory; no TLS/WAF/audit/rate limit by default.
+- Once a SpaceKey or plaintext is returned, it cannot be remotely erased.
+
+For strict E2EE, keep the key on the user device (Secure Enclave/Keystore/
+passkey) or run the Agent in a TEE. See [SECURITY.md](SECURITY.md).
+
+---
+
+## Documentation
+
+| Doc | Contents |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | architecture + sequence diagrams, completed/pending matrix |
+| [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | real deployment timeline, failures, evidence |
+| [docs/E2E.md](docs/E2E.md) | 49-check acceptance details |
+| [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md) | what is still missing for production / strict E2EE |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | ECS deploy, systemd, SSH tunnel |
+| [docs/PITFALLS.md](docs/PITFALLS.md) | full pitfall log |
+
+---
+
+## Repository layout
+
+```
+.
+├── server.js              # HTTP entrypoint
+├── config.js              # .env + key bootstrap
+├── lib/
+│   ├── crypto.js          # HKDF + AES-256-GCM
+│   ├── auth.js            # login, token, sessions, agent registry
+│   ├── memory.js          # ACL + encrypt/decrypt + storage
+│   └── store.js           # local / EOS / MySQL adapters
+├── scripts/               # init, EOS bucket, MySQL schema
+├── test/                  # 4 acceptance suites
+├── tools/                 # minimal 移动云 OpenAPI/EOS signers
+├── docs/                  # architecture, experiment, acceptance, gaps
+├── Dockerfile
+├── docker-compose.yml
+└── .github/workflows/ci.yml
+```
+
+---
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: see [SECURITY.md](SECURITY.md).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

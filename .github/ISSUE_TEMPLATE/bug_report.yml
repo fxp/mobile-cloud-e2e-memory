@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a reproducible bug
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Do not include secrets, real phone numbers, public IPs, or customer data.**
+        For security vulnerabilities, use the private security advisory instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      description: Version from package.json or the commit SHA
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - auth / phone login
+        - crypto / key hierarchy
+        - memory API
+        - storage (local / EOS / MySQL)
+        - deployment / systemd
+        - tests / CI
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (redacted)
+      render: shell

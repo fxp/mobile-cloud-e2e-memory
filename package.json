@@ -1,0 +1,42 @@
+{
+  "name": "mobile-cloud-e2e-memory",
+  "version": "0.1.0",
+  "description": "End-to-end encrypted agent memory reference implementation: phone login, per-agent isolation, envelope encryption, login-gated key release, and storage adapters.",
+  "license": "MIT",
+  "author": "Contributors",
+  "type": "commonjs",
+  "keywords": [
+    "agent-memory",
+    "encryption",
+    "envelope-encryption",
+    "aes-256-gcm",
+    "hkdf",
+    "phone-auth",
+    "mobile-cloud",
+    "ecloud",
+    "privacy"
+  ],
+  "scripts": {
+    "start": "node server.js",
+    "init": "node scripts/init.js",
+    "check": "node --check server.js && node --check config.js && node --check lib/auth.js && node --check lib/crypto.js && node --check lib/memory.js && node --check lib/store.js",
+    "test": "node test/e2e.js",
+    "test:remote": "node test/e2e-remote.js",
+    "test:agent-decrypt": "node test/e2e-agent-decrypt.js",
+    "test:mobilecloud": "node test/e2e-mobilecloud.js",
+    "demo": "node test/e2e.js",
+    "demo:mysql": "TEST_STORE=mysql node test/e2e.js",
+    "demo:remote": "node test/e2e-remote.js",
+    "demo:agent-decrypt": "node test/e2e-agent-decrypt.js",
+    "demo:mobilecloud": "node test/e2e-mobilecloud.js",
+    "eos:bucket": "node scripts/eos-bucket.js",
+    "eos:check": "node scripts/eos-check.js",
+    "mysql:init": "node scripts/mysql-init.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "mysql2": "^3.26.0"
+  }
+}
