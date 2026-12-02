@@ -1,0 +1,119 @@
+
+> mobile-cloud-e2e-memory@0.1.0 test:memorykit
+> node --test test/memorykit.test.js test/memorykit-console.test.js
+
+TAP version 13
+# Subtest: 1. owner 控制台可直接打开（未登录先显示登录页）
+ok 1 - 1. owner 控制台可直接打开（未登录先显示登录页）
+  ---
+  duration_ms: 42.597257
+  ...
+# Subtest: 2. owner 能列出已注册 Agent，Agent 自己不能列
+ok 2 - 2. owner 能列出已注册 Agent，Agent 自己不能列
+  ---
+  duration_ms: 19.514959
+  ...
+# Subtest: 3. 给未注册 Agent 授权会被拒绝
+ok 3 - 3. 给未注册 Agent 授权会被拒绝
+  ---
+  duration_ms: 6.550655
+  ...
+# Subtest: 4. 用户可一键撤销某 Agent 的全部类型授权，审计留痕
+ok 4 - 4. 用户可一键撤销某 Agent 的全部类型授权，审计留痕
+  ---
+  duration_ms: 34.525498
+  ...
+# Subtest: 5. 审计支持按 Agent / 动作过滤
+ok 5 - 5. 审计支持按 Agent / 动作过滤
+  ---
+  duration_ms: 8.115153
+  ...
+# Subtest: 6. 撤销未注册 Agent 全部授权返回 MK_UNKNOWN_AGENT
+ok 6 - 6. 撤销未注册 Agent 全部授权返回 MK_UNKNOWN_AGENT
+  ---
+  duration_ms: 7.089594
+  ...
+# Subtest: 1. 类型目录是标准的一部分
+ok 7 - 1. 类型目录是标准的一部分
+  ---
+  duration_ms: 49.119276
+  ...
+# Subtest: 2. 默认拒绝：Agent 未获授权不能写入
+ok 8 - 2. 默认拒绝：Agent 未获授权不能写入
+  ---
+  duration_ms: 8.759487
+  ...
+# Subtest: 3. 未注册的类型被拒绝（标准可收敛）
+ok 9 - 3. 未注册的类型被拒绝（标准可收敛）
+  ---
+  duration_ms: 7.844125
+  ...
+# Subtest: 4. 用户授权后，Agent A 可以写入多个类型
+ok 10 - 4. 用户授权后，Agent A 可以写入多个类型
+  ---
+  duration_ms: 33.599891
+  ...
+# Subtest: 5. 同一手机号的另一个 Agent 默认看不到任何记忆
+ok 11 - 5. 同一手机号的另一个 Agent 默认看不到任何记忆
+  ---
+  duration_ms: 10.197658
+  ...
+# Subtest: 6. 用户只授权出行偏好给 Agent B，B 只能看到这一条
+ok 12 - 6. 用户只授权出行偏好给 Agent B，B 只能看到这一条
+  ---
+  duration_ms: 19.195211
+  ...
+# Subtest: 7. 授权是跨 Agent、同用户的：B 读到的是 A 写的
+ok 13 - 7. 授权是跨 Agent、同用户的：B 读到的是 A 写的
+  ---
+  duration_ms: 4.636942
+  ...
+# Subtest: 8. 撤销授权后立即不可见、不可读
+ok 14 - 8. 撤销授权后立即不可见、不可读
+  ---
+  duration_ms: 19.6939
+  ...
+# Subtest: 9. 授权可带过期时间，过期即失效
+ok 15 - 9. 授权可带过期时间，过期即失效
+  ---
+  duration_ms: 1112.999137
+  ...
+# Subtest: 10. 跨用户隔离：不同手机号的 Agent 看不到同一类型
+ok 16 - 10. 跨用户隔离：不同手机号的 Agent 看不到同一类型
+  ---
+  duration_ms: 5.936948
+  ...
+# Subtest: 11. 只有用户本人能改授权，Agent 自己不行
+ok 17 - 11. 只有用户本人能改授权，Agent 自己不行
+  ---
+  duration_ms: 2.947826
+  ...
+# Subtest: 12. 授权变更与读写都进审计日志
+ok 18 - 12. 授权变更与读写都进审计日志
+  ---
+  duration_ms: 3.03607
+  ...
+# Subtest: 13. 用户本人会话不能读写记忆内容
+ok 19 - 13. 用户本人会话不能读写记忆内容
+  ---
+  duration_ms: 4.291931
+  ...
+# Subtest: 14. 只读授权不能删除或覆盖别人的记忆
+ok 20 - 14. 只读授权不能删除或覆盖别人的记忆
+  ---
+  duration_ms: 7.920949
+  ...
+# Subtest: 15. 磁盘上仍然没有明文
+ok 21 - 15. 磁盘上仍然没有明文
+  ---
+  duration_ms: 4.552141
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1570.329828

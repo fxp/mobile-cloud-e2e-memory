@@ -29,7 +29,7 @@
 ```
 
 - 单进程即可跑通，默认零第三方依赖（MySQL 模式需要 `mysql2`）
-- 四套验收共 **49 项**，MemoryKit 追加 **15 项**（合计 64）
+- 基线 49 项 + MemoryKit 21 本地 / 17 远程 + Travel 10 + Cloud Agent 8 = **105 项验收**
 - 已在移动云 ECS（Ubuntu 22.04 / 2C2G）实际部署验证
 
 ---
@@ -37,6 +37,7 @@
 ## Features · v1
 
 - **MemoryKit standard**: HealthKit-style typed memory (`mk.type.*`) with per-type, per-Agent read/write grants. See [docs/MEMORYKIT.md](docs/MEMORYKIT.md).
+- **Owner console**: open `/v1/mk/console` to grant/revoke read/write per Agent × type and inspect audit. See [docs/MEMORYKIT-REPORT.md](docs/MEMORYKIT-REPORT.md).
 - **Phone login**: dev OTP for local tests; 移动云号码认证 adapter via `PHONE_AUTH_URL`.
 - **Agent isolation**: each Agent gets a `private:<agentId>` space; shared spaces require explicit membership.
 - **Envelope encryption**: `MK -> UMK -> SpaceKey -> ItemKey`, HKDF-SHA256 + AES-256-GCM.
@@ -133,8 +134,8 @@ npm run test:remote           # 18 checks
 npm run test:agent-decrypt    # 13 checks
 ```
 
-Expected: **12 + 18 + 13 + 6 = 49 checks**, plus `npm run test:memorykit` (15 checks) for the authorization model. Details and evidence:
-[docs/E2E.md](docs/E2E.md).
+Expected: **12 + 18 + 13 + 6 = 49 checks**, plus `npm run test:memorykit` (21 checks) and `npm run test:memorykit:remote` (17 checks) for the authorization model. Details and evidence:
+[docs/E2E.md](docs/E2E.md) and [docs/MEMORYKIT-EXPERIMENT.md](docs/MEMORYKIT-EXPERIMENT.md).
 
 ---
 
@@ -142,12 +143,15 @@ Expected: **12 + 18 + 13 + 6 = 49 checks**, plus `npm run test:memorykit` (15 ch
 
 | Method | Path | Actor | Purpose |
 |---|---|---|---|
+| GET | `/v1/mk/console` | public page | owner authorization console |
 | POST | `/v1/owner/login` | user | phone login for the owner (authorization only) |
 | GET | `/v1/mk/types` | any | memory type catalog |
 | GET | `/v1/mk/status` | Agent | own authorization status per type |
+| GET | `/v1/mk/agents` | owner | registered Agents + grant summary |
 | GET/PUT/DELETE | `/v1/mk/grants` | owner | view / grant / revoke per (agent, type) |
+| DELETE | `/v1/mk/agents/:agentId/grants` | owner | revoke all grants for one Agent |
 | POST/GET/DELETE | `/v1/mk/memories[/:id]` | Agent | typed memory CRUD, filtered by grants |
-| GET | `/v1/mk/audit` | owner | grant + access audit trail |
+| GET | `/v1/mk/audit?agent_id=&type=&action=&result=` | owner | filtered audit trail |
 
 ## API · v1
 
@@ -232,6 +236,8 @@ with `@mobile-cloud-e2e-memory` when using OpenCode in this repo.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | architecture + sequence diagrams, completed/pending matrix |
 | [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | real deployment timeline, failures, evidence |
 | [docs/MEMORYKIT.md](docs/MEMORYKIT.md) | typed memory standard + per-type authorization model |
+| [docs/MEMORYKIT-REPORT.md](docs/MEMORYKIT-REPORT.md) | MemoryKit design, security analysis, deployment, 105-check results |
+| [docs/MEMORYKIT-EXPERIMENT.md](docs/MEMORYKIT-EXPERIMENT.md) | MemoryKit optimization + deployment experiment log with screenshots |
 | [docs/E2E.md](docs/E2E.md) | 49-check acceptance details |
 | [docs/MINIMAL-PATH-PROOF.md](docs/MINIMAL-PATH-PROOF.md) | minimal-path proof with screenshots and runtime evidence |
 | [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md) | what is still missing for production / strict E2EE |

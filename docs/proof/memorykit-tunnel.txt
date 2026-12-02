@@ -1,0 +1,22 @@
+base=http://127.0.0.1:8787
+secret=<TEST_SECRET>
+PASS: owner 控制台可访问
+PASS: owner / Agent A / Agent B 登录
+PASS: owner 能看到已注册 Agent
+PASS: 默认拒绝：A 初始全部 notDetermined
+PASS: 未授权写入被拒绝
+PASS: A 获得 write 后写入成功
+PASS: B 获得 read 后能看到 A 写的同用户记忆
+PASS: B 读到 A 写入的内容
+PASS: 只读授权不能写
+PASS: 只读授权不能删
+PASS: owner 撤销 B 的 read
+PASS: 撤销后 B 立即不可读
+PASS: 撤销后 B 列表不可见
+PASS: owner 可一键撤销 A 全部授权
+PASS: 撤销全部后 A 回到 notDetermined
+PASS: 未注册 Agent 授权被拒绝
+PASS: 审计可按 Agent + 动作过滤
+
+RESULT: 17 passed, 0 failed
+MEMORY_ID=<MEMORY_ID>

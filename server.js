@@ -7,6 +7,7 @@ const http = require('http');
 const pkg = require('./package.json');
 const config = require('./config');
 const {
+  agents,
   verifyToken,
   getSession,
   revokeSession,
@@ -25,6 +26,7 @@ const {
 } = require('./lib/memory');
 const { deriveSpaceKey } = require('./lib/crypto');
 const { createMemoryKit } = require('./lib/memorykit');
+const mkConsoleHtml = require('./lib/mk-console');
 
 const memorykit = createMemoryKit();
 
@@ -36,6 +38,18 @@ function send(res, status, data) {
     'Access-Control-Allow-Origin': '*',
   });
   res.end(body);
+}
+
+function sendHtml(res, status, html) {
+  res.writeHead(status, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': Buffer.byteLength(html),
+    'Cache-Control': 'no-store',
+    // Demo console: inline script/style are intentional.
+    'Content-Security-Policy':
+      "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'",
+  });
+  res.end(html);
 }
 
 function readBody(req, limit = 1024 * 1024) {
@@ -178,6 +192,11 @@ async function handle(req, res) {
 
   // ---------------- MemoryKit：统一记忆标准 + 按类型授权 ----------------
 
+  // Owner 授权控制台（静态页面，页面内登录后调用 API）
+  if (method === 'GET' && path === '/v1/mk/console') {
+    return sendHtml(res, 200, mkConsoleHtml());
+  }
+
   // 用户本人登录（只做授权，不读写内容）
   if (method === 'POST' && path === '/v1/owner/login') {
     const body = await readBody(req);
@@ -223,6 +242,12 @@ async function handle(req, res) {
     const ctx = authenticate(req);
     requireRole(ctx, 'owner', '用户本人');
     const body = await readBody(req);
+    if (!agents[body.agent_id]) {
+      throw Object.assign(new Error(`未注册的 Agent: ${body.agent_id || ''}`), {
+        status: 400,
+        code: 'MK_UNKNOWN_AGENT',
+      });
+    }
     const grant = memorykit.setGrant({
       userId: ctx.userId,
       agentId: body.agent_id,
@@ -232,6 +257,35 @@ async function handle(req, res) {
       expiresInSeconds: body.expires_in,
     });
     return send(res, 200, { grant });
+  }
+
+  // 用户查看已注册 Agent（授权控制台用）
+  if (method === 'GET' && path === '/v1/mk/agents') {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'owner', '用户本人');
+    return send(res, 200, {
+      agents: Object.values(agents).map((a) => ({
+        id: a.id,
+        name: a.name || a.id,
+        scopes: a.scopes || [],
+        grants: memorykit.listGrants({ userId: ctx.userId, agentId: a.id }),
+      })),
+    });
+  }
+
+  // 解绑 Agent：撤销该 Agent 在当前用户下的全部类型授权
+  const mkAgentRevoke = path.match(/^\/v1\/mk\/agents\/([^/]+)\/grants$/);
+  if (mkAgentRevoke && method === 'DELETE') {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'owner', '用户本人');
+    const agentId = decodeURIComponent(mkAgentRevoke[1]);
+    if (!agents[agentId]) {
+      throw Object.assign(new Error(`未注册的 Agent: ${agentId}`), {
+        status: 400,
+        code: 'MK_UNKNOWN_AGENT',
+      });
+    }
+    return send(res, 200, memorykit.revokeAgent({ userId: ctx.userId, agentId }));
   }
 
   // 用户撤销授权
@@ -305,12 +359,18 @@ async function handle(req, res) {
     );
   }
 
-  // 审计日志（仅用户本人）
+  // 审计日志（仅用户本人，可按 Agent / 类型 / 动作 / 结果过滤）
   if (method === 'GET' && path === '/v1/mk/audit') {
     const ctx = authenticate(req);
     requireRole(ctx, 'owner', '用户本人');
     return send(res, 200, {
-      items: memorykit.audit(url.searchParams.get('limit') || 50),
+      items: memorykit.audit({
+        limit: url.searchParams.get('limit') || 50,
+        agentId: url.searchParams.get('agent_id') || undefined,
+        type: url.searchParams.get('type') || undefined,
+        action: url.searchParams.get('action') || undefined,
+        result: url.searchParams.get('result') || undefined,
+      }),
     });
   }
 

@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MemoryKit · 用户记忆授权控制台</title>
+<style>
+  :root {
+    --bg: #f4f7fb;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --blue: #2563eb;
+    --blue-soft: #dbeafe;
+    --green: #15803d;
+    --green-soft: #dcfce7;
+    --amber: #b45309;
+    --amber-soft: #fef3c7;
+    --red: #b91c1c;
+    --red-soft: #fee2e2;
+    --shadow: 0 10px 30px rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 24px 64px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+  .brand h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+  .brand p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+  .who { color: var(--muted); font-size: 12px; text-align: right; }
+  .who b { display: block; color: var(--ink); font-size: 13px; margin-bottom: 4px; }
+  .btn {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 8px 13px; border-radius: 9px; font-size: 13px; cursor: pointer;
+    transition: .15s ease; font-weight: 600;
+  }
+  .btn:hover { border-color: #cbd5e1; background: #f8fafc; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.danger { color: var(--red); border-color: #fecaca; background: #fff5f5; }
+  .btn.danger:hover { background: var(--red-soft); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+  .login-card {
+    max-width: 440px; margin: 8vh auto 0; background: var(--card);
+    border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
+    padding: 30px;
+  }
+  .login-card h2 { margin: 0 0 8px; font-size: 20px; }
+  .login-card p.lead { margin: 0 0 22px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  label.field { display: block; margin-bottom: 14px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  label.field input {
+    width: 100%; margin-top: 6px; padding: 11px 12px; border: 1px solid var(--line);
+    border-radius: 9px; font-size: 14px; color: var(--ink); outline: none; background: #fff;
+  }
+  label.field input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+  .msg { min-height: 18px; margin: 10px 0 0; font-size: 12px; color: var(--red); }
+  .hint { margin-top: 14px; font-size: 11px; color: #94a3b8; line-height: 1.6; }
+
+  #app { display: none; }
+  .summary {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px;
+  }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 13px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 22px; letter-spacing: -.02em; }
+  .stat span { color: var(--muted); font-size: 11px; }
+  .agent {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow); margin-bottom: 18px; overflow: hidden;
+  }
+  .agent-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 18px 20px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #fff, #fbfdff);
+  }
+  .agent-head h2 { margin: 0; font-size: 16px; }
+  .agent-head h2 code { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 8px; }
+  .agent-head p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+  .type-row {
+    display: grid; grid-template-columns: 1.6fr .7fr .55fr .55fr .8fr;
+    gap: 10px; align-items: center; padding: 11px 20px; border-bottom: 1px solid #f1f5f9;
+    font-size: 12.5px;
+  }
+  .type-row:last-child { border-bottom: 0; }
+  .type-row.head { background: #f8fafc; color: var(--muted); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .type-name b { display: block; font-size: 12.5px; }
+  .type-name code { color: var(--muted); font-size: 10.5px; }
+  .badge {
+    display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700;
+  }
+  .badge.high { background: var(--red-soft); color: var(--red); }
+  .badge.medium { background: var(--amber-soft); color: var(--amber); }
+  .badge.low { background: var(--green-soft); color: var(--green); }
+  .pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+  .pill.authorized { background: var(--green-soft); color: var(--green); }
+  .pill.denied { background: var(--red-soft); color: var(--red); }
+  .pill.notDetermined { background: #f1f5f9; color: var(--muted); }
+  input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); cursor: pointer; }
+  .center { text-align: center; }
+
+  .audit {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow); overflow: hidden; margin-top: 8px;
+  }
+  .audit-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .audit-head h2 { margin: 0; font-size: 15px; }
+  .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .filters select {
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
+    font-size: 11px; color: var(--ink); background: #fff;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  th { background: #f8fafc; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  tr:last-child td { border-bottom: 0; }
+  td.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; }
+  .ok { color: var(--green); font-weight: 700; }
+  .deny { color: var(--red); font-weight: 700; }
+  .empty { padding: 26px; text-align: center; color: var(--muted); font-size: 12px; }
+  .foot { margin-top: 26px; color: #94a3b8; font-size: 11px; line-height: 1.7; }
+  @media (max-width: 820px) {
+    .summary { grid-template-columns: 1fr; }
+    .type-row { grid-template-columns: 1.5fr .7fr .5fr .5fr .8fr; padding: 10px 14px; }
+    .agent-head { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <h1>MemoryKit</h1>
+      <p>用户记忆授权控制台 · 记忆属于用户，不属于 Agent</p>
+    </div>
+    <div class="who" id="who"></div>
+  </div>
+
+  <section class="login-card" id="login">
+    <h2>以用户身份登录</h2>
+    <p class="lead">登录后按「Agent × 记忆类型」授权读 / 写。默认拒绝，撤销即时生效。</p>
+    <label class="field">手机号
+      <input id="phone" value="13800138000" autocomplete="tel">
+    </label>
+    <label class="field">验证码
+      <input id="code" value="123456" autocomplete="one-time-code">
+    </label>
+    <button class="btn primary" id="loginBtn" style="width:100%;padding:11px">登录并管理授权</button>
+    <p class="msg" id="loginMsg"></p>
+    <p class="hint">POC 使用 dev OTP；生产环境接移动云号码认证。owner 会话只能授权，不能读写记忆内容。</p>
+  </section>
+
+  <div id="app">
+    <div class="summary">
+      <div class="stat"><b id="statAgents">0</b><span>已注册 Agent</span></div>
+      <div class="stat"><b id="statTypes">0</b><span>记忆类型</span></div>
+      <div class="stat"><b id="statGrants">0</b><span>生效授权</span></div>
+    </div>
+
+    <div id="agents"></div>
+
+    <section class="audit">
+      <div class="audit-head">
+        <h2>访问与授权审计</h2>
+        <div class="filters">
+          <select id="auditAgent"><option value="">全部 Agent</option></select>
+          <select id="auditAction">
+            <option value="">全部动作</option>
+            <option value="grant">grant</option>
+            <option value="revoke">revoke</option>
+            <option value="revoke_agent">revoke_agent</option>
+            <option value="read">read</option>
+            <option value="write">write</option>
+            <option value="delete">delete</option>
+            <option value="list">list</option>
+          </select>
+          <button class="btn" id="auditRefresh">刷新</button>
+        </div>
+      </div>
+      <div id="auditBody"><div class="empty">登录后显示审计日志</div></div>
+    </section>
+
+    <p class="foot">
+      MemoryKit v1 · read / write 分离 · 未授权类型在列表与详情都不可见 · 撤销下一次请求立即生效。
+    </p>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var TOKEN_KEY = 'mk_owner_token';
+  var state = {
+    token: sessionStorage.getItem(TOKEN_KEY) || '',
+    types: [],
+    agents: [],
+    audit: [],
+    auditAgent: '',
+    auditAction: '',
+    userId: ''
+  };
+
+  var $ = function (s) { return document.querySelector(s); };
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmt(iso) {
+    if (!iso) return '-';
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? iso : d.toLocaleString();
+  }
+  function setLoggedOut(message) {
+    state.token = '';
+    sessionStorage.removeItem(TOKEN_KEY);
+    $('#app').style.display = 'none';
+    $('#login').style.display = 'block';
+    $('#who').innerHTML = '';
+    if (message) $('#loginMsg').textContent = message;
+  }
+  function setLoggedIn() {
+    $('#login').style.display = 'none';
+    $('#app').style.display = 'block';
+  }
+
+  function api(path, options) {
+    options = options || {};
+    var headers = Object.assign({}, options.headers || {});
+    if (options.body) headers['Content-Type'] = 'application/json';
+    if (state.token) headers.Authorization = 'Bearer ' + state.token;
+    return fetch(path, Object.assign({}, options, { headers: headers }))
+      .then(function (res) {
+        return res.text().then(function (text) {
+          var data = {};
+          try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { raw: text }; }
+          if (res.status === 401) {
+            setLoggedOut('会话已过期，请重新登录');
+            throw new Error('会话已过期');
+          }
+          if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+          return data;
+        });
+      });
+  }
+
+  function load() {
+    return Promise.all([
+      api('/v1/mk/types'),
+      api('/v1/mk/agents'),
+      api('/v1/whoami')
+    ]).then(function (out) {
+      state.types = out[0].types || [];
+      state.agents = out[1].agents || [];
+      state.userId = out[2].userId || '';
+      return loadAudit();
+    }).then(function () {
+      render();
+    });
+  }
+
+  function loadAudit() {
+    var q = ['limit=50'];
+    if (state.auditAgent) q.push('agent_id=' + encodeURIComponent(state.auditAgent));
+    if (state.auditAction) q.push('action=' + encodeURIComponent(state.auditAction));
+    return api('/v1/mk/audit?' + q.join('&')).then(function (r) {
+      state.audit = r.items || [];
+    });
+  }
+
+  function grantFor(agent, typeId) {
+    var list = agent.grants || [];
+    for (var i = 0; i < list.length; i++) if (list[i].type === typeId) return list[i];
+    return { read: false, write: false, status: 'notDetermined' };
+  }
+
+  function sensitivityBadge(s) {
+    var cls = s === 'high' ? 'high' : (s === 'medium' ? 'medium' : 'low');
+    return '<span class="badge ' + cls + '">' + esc(s || 'low') + '</span>';
+  }
+  function statusPill(status) {
+    var s = status || 'notDetermined';
+    var text = s === 'authorized' ? '已授权' : (s === 'denied' ? '已拒绝' : '未决定');
+    return '<span class="pill ' + s + '">' + text + '</span>';
+  }
+
+  function renderAgents() {
+    var host = $('#agents');
+    if (!state.agents.length) {
+      host.innerHTML = '<div class="empty">没有已注册 Agent</div>';
+      return;
+    }
+    host.innerHTML = state.agents.map(function (a) {
+      var rows = state.types.map(function (t) {
+        var g = grantFor(a, t.id);
+        return '<div class="type-row">' +
+          '<div class="type-name"><b>' + esc(t.name) + '</b><code>' + esc(t.id) + '</code></div>' +
+          '<div>' + sensitivityBadge(t.sensitivity) + '</div>' +
+          '<div class="center"><input type="checkbox" data-agent="' + esc(a.id) + '" data-type="' + esc(t.id) + '" data-kind="read"' + (g.read ? ' checked' : '') + '></div>' +
+          '<div class="center"><input type="checkbox" data-agent="' + esc(a.id) + '" data-type="' + esc(t.id) + '" data-kind="write"' + (g.write ? ' checked' : '') + '></div>' +
+          '<div>' + statusPill(g.status) + '</div>' +
+        '</div>';
+      }).join('');
+      return '<section class="agent">' +
+        '<div class="agent-head">' +
+          '<div><h2>' + esc(a.name) + '<code>' + esc(a.id) + '</code></h2>' +
+          '<p>scopes: ' + esc((a.scopes || []).join(', ') || '-') + '</p></div>' +
+          '<button class="btn danger" data-revoke="' + esc(a.id) + '">撤销全部</button>' +
+        '</div>' +
+        '<div class="type-row head"><div>记忆类型</div><div>敏感度</div><div class="center">允许读</div><div class="center">允许写</div><div>状态</div></div>' +
+        rows +
+      '</section>';
+    }).join('');
+  }
+
+  function renderFilters() {
+    var sel = $('#auditAgent');
+    var current = state.auditAgent;
+    sel.innerHTML = '<option value="">全部 Agent</option>' + state.agents.map(function (a) {
+      return '<option value="' + esc(a.id) + '">' + esc(a.name) + ' (' + esc(a.id) + ')</option>';
+    }).join('');
+    sel.value = current;
+    $('#auditAction').value = state.auditAction;
+  }
+
+  function renderAudit() {
+    if (!state.audit.length) {
+      $('#auditBody').innerHTML = '<div class="empty">暂无审计记录</div>';
+      return;
+    }
+    var rows = state.audit.map(function (e) {
+      return '<tr>' +
+        '<td class="mono">' + esc(fmt(e.at)) + '</td>' +
+        '<td>' + esc(e.actor || 'agent') + '</td>' +
+        '<td class="mono">' + esc(e.agentId || '-') + '</td>' +
+        '<td>' + esc(e.action) + '</td>' +
+        '<td class="mono">' + esc(e.type || '-') + '</td>' +
+        '<td class="' + (e.result === 'OK' ? 'ok' : 'deny') + '">' + esc(e.result || '-') + '</td>' +
+      '</tr>';
+    }).join('');
+    $('#auditBody').innerHTML = '<table><thead><tr><th>时间</th><th>角色</th><th>Agent</th><th>动作</th><th>类型</th><th>结果</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function render() {
+    var grantCount = state.agents.reduce(function (n, a) {
+      return n + (a.grants || []).filter(function (g) { return g.read || g.write; }).length;
+    }, 0);
+    $('#statAgents').textContent = state.agents.length;
+    $('#statTypes').textContent = state.types.length;
+    $('#statGrants').textContent = grantCount;
+    $('#who').innerHTML = '<b>' + esc(state.userId || '用户会话') + '</b><button class="btn" id="logoutBtn">退出</button>';
+    renderAgents();
+    renderFilters();
+    renderAudit();
+    $('#logoutBtn').onclick = function () {
+      setLoggedOut('');
+      $('#loginMsg').textContent = '';
+    };
+  }
+
+  function saveGrant(agentId, type, read, write) {
+    return api('/v1/mk/grants', {
+      method: 'PUT',
+      body: JSON.stringify({ agent_id: agentId, type: type, read: read, write: write })
+    }).then(load);
+  }
+
+  function login() {
+    var btn = $('#loginBtn');
+    var msg = $('#loginMsg');
+    msg.textContent = '';
+    btn.disabled = true;
+    fetch('/v1/owner/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: $('#phone').value.trim(), code: $('#code').value.trim() })
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        var data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch (e) { data = {}; }
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        return data;
+      });
+    }).then(function (data) {
+      state.token = data.token;
+      sessionStorage.setItem(TOKEN_KEY, data.token);
+      setLoggedIn();
+      return load();
+    }).catch(function (err) {
+      msg.textContent = err.message || '登录失败';
+    }).finally(function () {
+      btn.disabled = false;
+    });
+  }
+
+  $('#loginBtn').addEventListener('click', login);
+  $('#code').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
+  $('#agents').addEventListener('change', function (e) {
+    var cb = e.target.closest('input[type=checkbox]');
+    if (!cb) return;
+    var agent = state.agents.filter(function (a) { return a.id === cb.dataset.agent; })[0];
+    if (!agent) return;
+    var g = grantFor(agent, cb.dataset.type);
+    var read = cb.dataset.kind === 'read' ? cb.checked : !!g.read;
+    var write = cb.dataset.kind === 'write' ? cb.checked : !!g.write;
+    saveGrant(cb.dataset.agent, cb.dataset.type, read, write).catch(function (err) {
+      alert(err.message);
+      load();
+    });
+  });
+  $('#agents').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-revoke]');
+    if (!btn) return;
+    if (!confirm('撤销 ' + btn.dataset.revoke + ' 的全部记忆授权？')) return;
+    api('/v1/mk/agents/' + encodeURIComponent(btn.dataset.revoke) + '/grants', { method: 'DELETE' })
+      .then(load)
+      .catch(function (err) { alert(err.message); });
+  });
+  $('#auditAgent').addEventListener('change', function () {
+    state.auditAgent = this.value;
+    loadAudit().then(renderAudit);
+  });
+  $('#auditAction').addEventListener('change', function () {
+    state.auditAction = this.value;
+    loadAudit().then(renderAudit);
+  });
+  $('#auditRefresh').addEventListener('click', function () {
+    loadAudit().then(renderAudit);
+  });
+
+  if (state.token) {
+    setLoggedIn();
+    load().catch(function (err) {
+      setLoggedOut(err.message);
+    });
+  }
+})();
+</script>
+</body>
+</html>
