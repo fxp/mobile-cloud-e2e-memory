@@ -7,5 +7,6 @@ coverage/
 *.log
 *.png
 !docs/proof/*.png
+!docs/proof/**/*.png
 tmp-*
 .DS_Store*.tgz
