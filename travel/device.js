@@ -26,9 +26,16 @@ function createDevice(getVault, ownerToken) {
     const auth = bearer(req);
     if (req.url.startsWith('/control/')) {
       if (!matches(auth, ownerToken)) throw fail(401, '请从启动终端打开个人控制台');
+      if (req.url === '/control/cloud-agent' && req.method === 'GET') {
+        return send(res, 200, vault.cloudAgent?.status() || { configured: false });
+      }
       if (req.url === '/control/grants' && req.method === 'GET') return send(res, 200, vault.permissions());
       if (req.method === 'POST') {
         const data = await json(req);
+        if (req.url === '/control/cloud-agent') {
+          if (!vault.cloudAgent) throw fail(404, '尚未配对云端助手');
+          return send(res, 200, vault.cloudAgent.grant(data.enabled, data.identity));
+        }
         if (req.url === '/control/grants') return send(res, 200, vault.grant(data.agent, data.operation, data.enabled));
         if (req.url === '/control/session') return send(res, 200, { credential: vault.session(data.agent) });
       }

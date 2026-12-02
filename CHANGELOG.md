@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Paired cloud travel agent with an independently revocable on-device selection grant, a receipt-only task API, and an acceptance runbook for two Mobile Cloud ECS hosts.
+
 - Single-user travel Vault with macOS Keychain encryption, separate write/read grants for two local agents, automatic recall in new sessions, and immediate revocation.
 - Mobile Cloud ECS ciphertext relay deployment guide, systemd unit, illustrated user guide, and redacted acceptance evidence.
 

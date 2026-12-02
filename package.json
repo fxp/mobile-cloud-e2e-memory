@@ -19,6 +19,8 @@
   "scripts": {
     "start": "node server.js",
     "travel": "node travel/start.js",
+    "travel:agent": "node travel/remote-agent.js",
+    "test:cloud-agent": "node --test test/cloud-agent.test.js",
     "travel:cloud": "node travel/cloud.js",
     "test:travel": "node --test test/travel.test.js",
     "init": "node scripts/init.js",

@@ -1,0 +1,11 @@
+2026-12-03T01:57:40+08:00
+SSH 正向转发连接 Linux 密文服务；反向转发只连接 Mac 任务入口。
+Linux Agent C 独立容器仅挂载 remote-agent.js；Mac 实际使用钥匙串。
+原进程 C 回包字段仅 receipt；编号 34d237965b61c3710ed98110；Mac=empty；relay 的 (PUT, GET)=(1, 0)
+原进程 C 回包字段仅 receipt；编号 e54b63d24c54aff989e0c706；Mac=selected；relay 的 (PUT, GET)=(1, 1)
+原进程 C 回包字段仅 receipt；编号 bb8f2d6588114c216cc79b26；Mac=empty；relay 的 (PUT, GET)=(1, 1)
+新进程 C 回包字段仅 receipt；编号 5705b90fca24cc1f9e064315；Mac=empty；relay 的 (PUT, GET)=(1, 1)
+新进程 C 回包字段仅 receipt；编号 5dc91a62c26f301ee9d9d183；Mac=selected；relay 的 (PUT, GET)=(2, 2)
+Linux 存储：2 个固定长度密文对象；本机备注和类别标记命中 0。
+运行环境：本机 Mac 与 Colima Linux VM；Linux Agent 与 relay 各自独立容器。
+目标移动云 ECS 尚待现场执行验收。

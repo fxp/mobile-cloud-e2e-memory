@@ -10,7 +10,7 @@ async function main() {
   if (process.platform !== 'darwin') throw Error('出行 Vault 使用 macOS 钥匙串，请在 Mac 上启动');
   const directory = path.resolve(process.env.TRAVEL_DEVICE_DIR || path.join(os.homedir(), 'Library/Application Support/Shared Agent Memory/device'));
   const entry = path.join(directory, 'open.html');
-  let cloud, vault;
+  let cloud, vault, gateway;
   const owner = token();
   const device = createDevice(() => vault, owner);
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -24,6 +24,8 @@ async function main() {
     if (stopping) return;
     stopping = true;
     fs.rmSync(entry, { force: true });
+    gateway?.close();
+    gateway?.closeAllConnections();
     device.close();
     device.closeAllConnections();
     if (cloud && cloud.connected) cloud.disconnect();
@@ -52,7 +54,14 @@ async function main() {
         cloud.once('exit', () => reject(Error('本机密文服务已退出')));
       });
     }
-    vault = createVault({ directory, cloudURL, syncToken });
+    const cloudAgentToken = process.env.TRAVEL_AGENT_TOKEN;
+    if (cloudAgentToken && cloudAgentToken === syncToken) throw Error('助手和密文服务需要分别配对');
+    vault = createVault({ directory, cloudURL, syncToken, cloudAgentToken });
+    if (vault.cloudAgent) {
+      gateway = vault.cloudAgent.gateway();
+      const address = await listen(gateway, Number(process.env.TRAVEL_AGENT_PORT ?? 8793));
+      console.log('云端助手专用任务入口 ' + address);
+    }
     const target = url + '/#' + owner;
     const html = '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>打开本机记忆权限</title><a href="' + target + '">打开我的记忆权限</a><script>location.replace(' + JSON.stringify(target) + ')</script>';
     fs.writeFileSync(entry, html, { mode: 0o600 });

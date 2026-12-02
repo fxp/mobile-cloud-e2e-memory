@@ -10,6 +10,10 @@
 
 部署到移动云时，在 ECS 上安装专用 systemd 服务，使用云盘保存密文；Mac 通过 SSH 隧道连接。每个实例配对一个用户 Vault。云端 API 为 `PUT/GET /v2/objects/<id>`，由 Vault 使用同步凭证调用。本机链路已验收，v2 的目标 ECS 分机验收按部署文档执行。[移动云 ECS v2 方案与部署步骤](docs/MOBILE-CLOUD-V2.md)
 
+## 云端 Agent 使用出行偏好
+
+云端旅行助手 C 可以提交三个候选方案，用户单独授权后，Vault 在 Mac 上按偏好选择并展示结果。C 只收回执。参考云端进程为 `npm run travel:agent`，专用验收为 `npm run test:cloud-agent`。已在本地 Linux 虚拟机上跑通云端进程和双向 SSH 链路，真实移动云分机验收待执行。[接入方案与协议](docs/CLOUD-AGENT.md) · [移动云全流程测试步骤](docs/MOBILE-CLOUD-AGENT-E2E.md)
+
 ## 手机号登录与共享空间（v1）
 
 一个 Node.js 18+、无构建步骤的最小实现：

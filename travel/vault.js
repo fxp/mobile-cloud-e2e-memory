@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { createDelegation } = require('./delegation');
 const { SIZE, validEnvelope } = require('./envelope');
 const { fail, token } = require('./http');
 
@@ -48,7 +49,7 @@ function open(root, id, envelope) {
   if (item.type !== TYPE || item.source !== 'A' || !validPreference(item.value)) throw Error('偏好格式异常');
   return item.value;
 }
-function createVault({ directory, cloudURL, syncToken, getRoot = deviceKey, audit = console.log }) {
+function createVault({ directory, cloudURL, syncToken, cloudAgentToken, getRoot = deviceKey, audit = console.log }) {
   const endpoint = new URL(cloudURL);
   if (!(endpoint.protocol === 'https:' || (endpoint.protocol === 'http:' && endpoint.hostname === '127.0.0.1')) ||
       endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== '/') {
@@ -83,6 +84,14 @@ function createVault({ directory, cloudURL, syncToken, getRoot = deviceKey, audi
       return await response.json();
     } catch { throw fail(502, '密文同步失败，请检查密文服务后重试'); }
   }
+  async function readCurrent(allowed) {
+    if (!allowed() || !state.head) return null;
+    const id = state.head;
+    const encrypted = await object(id);
+    if (!allowed()) return null;
+    try { return open(root, id, encrypted); }
+    catch { throw fail(502, '密文校验失败'); }
+  }
   function agentFor(credential) {
     const session = sessions.get(credential);
     if (!session || session.expires <= Date.now()) throw fail(401, '请新建 Agent 会话');
@@ -94,6 +103,7 @@ function createVault({ directory, cloudURL, syncToken, getRoot = deviceKey, audi
     return ref;
   }
   return {
+    cloudAgent: cloudAgentToken ? createDelegation({ directory, credential: cloudAgentToken, readCurrent, audit }) : null,
     permissions: () => ({ A: state.A, B: state.B }),
     grant(agent, operation, enabled) {
       if (!((agent === 'A' && operation === 'write') || (agent === 'B' && operation === 'read')) ||
@@ -133,15 +143,7 @@ function createVault({ directory, cloudURL, syncToken, getRoot = deviceKey, audi
       const agent = agentFor(credential);
       const revision = revisions.B;
       const allowed = () => agentFor(credential) === 'B' && type === TYPE && state.B && revision === revisions.B;
-      let value = null;
-      if (allowed() && state.head) {
-        const id = state.head;
-        const encrypted = await object(id);
-        if (allowed()) {
-          try { value = open(root, id, encrypted); }
-          catch { throw fail(502, '密文校验失败'); }
-        }
-      }
+      const value = await readCurrent(allowed);
       return { value, ref: record(agent, 'recall', value ? 'used' : 'empty') };
     },
   };

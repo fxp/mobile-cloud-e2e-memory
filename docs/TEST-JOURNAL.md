@@ -45,6 +45,10 @@ npm run test:mobilecloud
 
 Mac Vault 使用设备钥匙串，经 SSH 访问 Ubuntu 虚拟机中的密文进程。保存、跨会话读取和即时撤销均通过，Linux 上的 v2 自动化也全部通过。已验证 unit 配置；移动云目标实例的安装及验收仍待执行。[预检日志](proof/travel-v2-ecs-preflight.txt) · [目标 ECS 操作步骤](MOBILE-CLOUD-V2.md)
 
+## 2026-12-03 · 云端 Agent C 预检
+
+本地 Ubuntu VM 中的 C 与 relay 分别运行在独立容器；C 容器仅挂载远端 CLI，使用单独配对凭证。Mac 通过正向 SSH 隧道取密文，C 通过反向隧道提交候选。实测覆盖默认拒绝、授权后的本机选择、原进程与新进程撤销、重新授权后的更新偏好。真实移动云尚待验收。[逐轮结果](proof/cloud-agent-vm.txt) · [自动化逐项结果](proof/cloud-agent-tests.txt) · [权限截图和目标环境验收方案](MOBILE-CLOUD-AGENT-E2E.md)
+
 ## 新版使用手册取证顺序
 
 每次实测新增一条带日期和提交号的记录。每一步写下起始状态、用户实际点击或输入的内容、预期、观察结果、截图和对应日志。截图使用真实界面上的控件名称，按操作顺序命名；首次失败、修复和复测分别留存。全部使用虚构账号与偏好，隐去凭证、密钥和真实用户记忆。

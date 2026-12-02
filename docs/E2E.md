@@ -4,6 +4,10 @@
 
 在仓库根目录运行 `npm run test:travel`。9 个场景覆盖 A 仅写、B 仅读、跨会话自动召回、撤销生效、更新与重试、密文链路等。界面实测使用 macOS 钥匙串；自动化检查记录了 13 次 HTTP 请求、6 个落盘对象，合成明文标记命中 0。移动云 v2 分机验收需要对照目标 ECS 的服务日志与同一轮设备操作。[本机实测素材](TEST-JOURNAL.md) · [移动云现场验收步骤](MOBILE-CLOUD-V2.md#3-在目标-ecs-上验收)
 
+### 云端助手 C
+
+`npm run test:cloud-agent` 验证独立配对、设备侧受限使用、在途撤销、存储中断、凭证轮换及快速提交。真实移动云验收使用两台 ECS 分别运行 C 和密文 relay，Mac 运行 Vault。[现场测试矩阵](MOBILE-CLOUD-AGENT-E2E.md) · [本地 VM 回执证据](proof/cloud-agent-vm.txt)
+
 ## v1 既有 ECS 实验
 
 > 目标：证明「手机号登录 → Agent 绑定 → 空间隔离 → Memory 加密写入 → 登录后解密 → 登出失效 → 密文落盘 → 重启后仍可解密」整条链路在移动云 ECS 上跑通。

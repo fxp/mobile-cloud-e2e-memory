@@ -25,6 +25,10 @@ We will acknowledge receipt and coordinate a fix and disclosure.
 
 The single-user travel workflow uses a fresh device-only key in the macOS Keychain and a separate ciphertext service. The device enforces grants on each operation. The relay receives padded authenticated ciphertext, opaque IDs, and transport metadata. The local control page, device OS, browser, and built-in workers are trusted. Running the relay on the same Mac shares the OS trust boundary. Revocation governs subsequent disclosure. Previously delivered plaintext and historical ciphertext have separate lifecycles. See the [operating guide and verification evidence](docs/TRAVEL-VAULT.md).
 
+### Paired cloud travel agent
+
+A distinct bearer credential authenticates one remote workload to a dedicated loopback listener over SSH. Consent binds the credential fingerprint to on-device selection for the travel category. The remote role receives an opaque receipt. Candidates originate on that host; the preference, note, and selected option stay on the Mac. The local control API is separate. Operators can observe timing and traffic. Device availability is required and concurrent tasks keep the latest pending proposal. See the [cloud-agent protocol](docs/CLOUD-AGENT.md).
+
 ## v1 threat model and known limitations
 
 This project is a **reference implementation**, not a production-hardened

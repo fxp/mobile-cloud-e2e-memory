@@ -72,3 +72,43 @@ $('plan').onsubmit = e => {
   $('save').disabled = $('newSession').disabled = false;
   notify('grantStatus', '权限设置保存在这台设备上。');
 })().catch(e => notify('grantStatus', e.message, true));
+
+let cloudIdentity = '';
+let cloudViewRevision = 0;
+function renderCloud(data) {
+  if (!data.configured) return;
+  cloudIdentity = data.identity;
+  $('cloudAgent').hidden = false;
+  $('cloudGrant').checked = data.enabled;
+  $('cloudIdentity').textContent = '配对指纹 ' + cloudIdentity.slice(0, 16);
+  const result = data.latest;
+  let text = data.enabled ? '等待云端提交候选方案。' : '本机使用权限已关闭。';
+  if (result) {
+    const detail = result.outcome === 'selected' ? result.label :
+      result.outcome === 'unavailable' ? '密文服务暂时不可用。' : '没有可用偏好。';
+    text = detail + '\n回执 ' + result.ref;
+  }
+  notify('cloudResult', text);
+}
+async function refreshCloud() {
+  const revision = ++cloudViewRevision;
+  try {
+    const data = await control('cloud-agent');
+    if (revision === cloudViewRevision) renderCloud(data);
+  } catch (e) {
+    if (revision === cloudViewRevision) notify('cloudResult', e.message, true);
+  }
+}
+$('cloudRefresh').onclick = refreshCloud;
+$('cloudGrant').onchange = async () => {
+  const input = $('cloudGrant');
+  cloudViewRevision++;
+  input.disabled = $('cloudRefresh').disabled = true;
+  try {
+    renderCloud(await control('cloud-agent', { identity: cloudIdentity, enabled: input.checked }));
+  } catch (e) {
+    await refreshCloud();
+    notify('cloudResult', e.message, true);
+  } finally { input.disabled = $('cloudRefresh').disabled = false; }
+};
+refreshCloud();
