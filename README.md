@@ -29,13 +29,14 @@
 ```
 
 - 单进程即可跑通，默认零第三方依赖（MySQL 模式需要 `mysql2`）
-- 四套验收共 **49 项**
+- 四套验收共 **49 项**，MemoryKit 追加 **15 项**（合计 64）
 - 已在移动云 ECS（Ubuntu 22.04 / 2C2G）实际部署验证
 
 ---
 
 ## Features · v1
 
+- **MemoryKit standard**: HealthKit-style typed memory (`mk.type.*`) with per-type, per-Agent read/write grants. See [docs/MEMORYKIT.md](docs/MEMORYKIT.md).
 - **Phone login**: dev OTP for local tests; 移动云号码认证 adapter via `PHONE_AUTH_URL`.
 - **Agent isolation**: each Agent gets a `private:<agentId>` space; shared spaces require explicit membership.
 - **Envelope encryption**: `MK -> UMK -> SpaceKey -> ItemKey`, HKDF-SHA256 + AES-256-GCM.
@@ -132,10 +133,21 @@ npm run test:remote           # 18 checks
 npm run test:agent-decrypt    # 13 checks
 ```
 
-Expected: **12 + 18 + 13 + 6 = 49 checks**. Details and evidence:
+Expected: **12 + 18 + 13 + 6 = 49 checks**, plus `npm run test:memorykit` (15 checks) for the authorization model. Details and evidence:
 [docs/E2E.md](docs/E2E.md).
 
 ---
+
+## API · MemoryKit
+
+| Method | Path | Actor | Purpose |
+|---|---|---|---|
+| POST | `/v1/owner/login` | user | phone login for the owner (authorization only) |
+| GET | `/v1/mk/types` | any | memory type catalog |
+| GET | `/v1/mk/status` | Agent | own authorization status per type |
+| GET/PUT/DELETE | `/v1/mk/grants` | owner | view / grant / revoke per (agent, type) |
+| POST/GET/DELETE | `/v1/mk/memories[/:id]` | Agent | typed memory CRUD, filtered by grants |
+| GET | `/v1/mk/audit` | owner | grant + access audit trail |
 
 ## API · v1
 
@@ -212,6 +224,7 @@ passkey) or run the Agent in a TEE. See [SECURITY.md](SECURITY.md).
 | [v2 图文使用手册](docs/TRAVEL-VAULT.md) | 按类别授权、出行偏好写入、跨会话召回、撤销和证据 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | architecture + sequence diagrams, completed/pending matrix |
 | [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | real deployment timeline, failures, evidence |
+| [docs/MEMORYKIT.md](docs/MEMORYKIT.md) | typed memory standard + per-type authorization model |
 | [docs/E2E.md](docs/E2E.md) | 49-check acceptance details |
 | [docs/MINIMAL-PATH-PROOF.md](docs/MINIMAL-PATH-PROOF.md) | minimal-path proof with screenshots and runtime evidence |
 | [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md) | what is still missing for production / strict E2EE |
@@ -230,6 +243,7 @@ passkey) or run the Agent in a TEE. See [SECURITY.md](SECURITY.md).
 │   ├── crypto.js          # HKDF + AES-256-GCM
 │   ├── auth.js            # login, token, sessions, agent registry
 │   ├── memory.js          # ACL + encrypt/decrypt + storage
+│   ├── memorykit.js       # typed memory + per-type grants (HealthKit-style)
 │   └── store.js           # local / EOS / MySQL adapters
 ├── scripts/               # init, EOS bucket, MySQL schema
 ├── test/                  # 4 acceptance suites

@@ -12,6 +12,7 @@ const {
   revokeSession,
   resolvePhone,
   login,
+  ownerLogin,
 } = require('./lib/auth');
 const {
   createMemory,
@@ -23,6 +24,9 @@ const {
   assertAccess,
 } = require('./lib/memory');
 const { deriveSpaceKey } = require('./lib/crypto');
+const { createMemoryKit } = require('./lib/memorykit');
+
+const memorykit = createMemoryKit();
 
 function send(res, status, data) {
   const body = JSON.stringify(data);
@@ -76,7 +80,18 @@ function authenticate(req) {
   ) {
     throw Object.assign(new Error('会话已失效，请重新登录'), { status: 401 });
   }
-  return { userId: payload.sub, agentId: payload.agent, sid: payload.sid };
+  return {
+    userId: payload.sub,
+    agentId: payload.agent,
+    sid: payload.sid,
+    role: payload.role || 'agent',
+  };
+}
+
+function requireRole(ctx, role, label) {
+  if (ctx.role !== role) {
+    throw Object.assign(new Error(`需要${label}会话`), { status: 403 });
+  }
 }
 
 async function handle(req, res) {
@@ -161,6 +176,144 @@ async function handle(req, res) {
     });
   }
 
+  // ---------------- MemoryKit：统一记忆标准 + 按类型授权 ----------------
+
+  // 用户本人登录（只做授权，不读写内容）
+  if (method === 'POST' && path === '/v1/owner/login') {
+    const body = await readBody(req);
+    const phone = await resolvePhone({
+      phone: body.phone,
+      code: body.code,
+      phoneToken: body.phone_token,
+    });
+    return send(res, 200, ownerLogin({ phone }));
+  }
+
+  // 类型目录（标准本身）
+  if (method === 'GET' && path === '/v1/mk/types') {
+    authenticate(req);
+    return send(res, 200, {
+      schema: 'memorykit/v1',
+      types: memorykit.typeCatalog(),
+    });
+  }
+
+  // Agent 自查：每个类型的三态授权
+  if (method === 'GET' && path === '/v1/mk/status') {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'agent', 'Agent');
+    return send(res, 200, {
+      agentId: ctx.agentId,
+      types: memorykit.status({ userId: ctx.userId, agentId: ctx.agentId }),
+    });
+  }
+
+  // 用户查看授权
+  if (method === 'GET' && path === '/v1/mk/grants') {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'owner', '用户本人');
+    const agentId = url.searchParams.get('agent_id') || undefined;
+    return send(res, 200, {
+      grants: memorykit.listGrants({ userId: ctx.userId, agentId }),
+    });
+  }
+
+  // 用户授权
+  if (method === 'PUT' && path === '/v1/mk/grants') {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'owner', '用户本人');
+    const body = await readBody(req);
+    const grant = memorykit.setGrant({
+      userId: ctx.userId,
+      agentId: body.agent_id,
+      type: body.type,
+      read: body.read,
+      write: body.write,
+      expiresInSeconds: body.expires_in,
+    });
+    return send(res, 200, { grant });
+  }
+
+  // 用户撤销授权
+  if (method === 'DELETE' && path === '/v1/mk/grants') {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'owner', '用户本人');
+    const body = method === 'DELETE' ? await readBody(req) : {};
+    return send(
+      res,
+      200,
+      memorykit.revokeGrant({
+        userId: ctx.userId,
+        agentId: body.agent_id || url.searchParams.get('agent_id'),
+        type: body.type || url.searchParams.get('type'),
+      })
+    );
+  }
+
+  // Agent 写入记忆
+  if (method === 'POST' && path === '/v1/mk/memories') {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'agent', 'Agent');
+    const body = await readBody(req);
+    const out = await memorykit.write({
+      userId: ctx.userId,
+      agentId: ctx.agentId,
+      type: body.type,
+      content: body.content,
+      tags: body.tags,
+      metadata: body.metadata,
+    });
+    return send(res, 201, out);
+  }
+
+  // Agent 列出可见记忆（未授权类型不可见）
+  if (method === 'GET' && path === '/v1/mk/memories') {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'agent', 'Agent');
+    const items = await memorykit.list({
+      userId: ctx.userId,
+      agentId: ctx.agentId,
+      type: url.searchParams.get('type') || undefined,
+    });
+    return send(res, 200, { items, total: items.length });
+  }
+
+  const mkItem = path.match(/^\/v1\/mk\/memories\/([^/]+)$/);
+  if (mkItem && (method === 'GET' || method === 'DELETE')) {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'agent', 'Agent');
+    const memoryId = decodeURIComponent(mkItem[1]);
+    if (method === 'GET') {
+      return send(
+        res,
+        200,
+        await memorykit.read({
+          userId: ctx.userId,
+          agentId: ctx.agentId,
+          memoryId,
+        })
+      );
+    }
+    return send(
+      res,
+      200,
+      await memorykit.remove({
+        userId: ctx.userId,
+        agentId: ctx.agentId,
+        memoryId,
+      })
+    );
+  }
+
+  // 审计日志（仅用户本人）
+  if (method === 'GET' && path === '/v1/mk/audit') {
+    const ctx = authenticate(req);
+    requireRole(ctx, 'owner', '用户本人');
+    return send(res, 200, {
+      items: memorykit.audit(url.searchParams.get('limit') || 50),
+    });
+  }
+
   if (path === '/v1/memory' && method === 'POST') {
     const ctx = authenticate(req);
     const body = await readBody(req);
@@ -231,7 +384,10 @@ function createServer() {
     handle(req, res).catch((err) => {
       const status = err.status || 500;
       if (status >= 500) console.error(err);
-      send(res, status, { error: err.message || 'Internal Error' });
+      send(res, status, {
+        error: err.message || 'Internal Error',
+        ...(err.code ? { code: err.code } : {}),
+      });
     });
   });
 }
