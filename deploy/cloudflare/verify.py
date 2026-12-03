@@ -24,6 +24,82 @@ class NoRedirect(request.HTTPRedirectHandler):
         return None
 
 
+def device_decisions(opts, url, api, owner, a, b, out, report):
+    pkg = "com.fxp.memorykit"
+    dev = ["adb", "-s", opts.serial]
+
+    def adb(*args, data=None):
+        return subprocess.run([*dev, *args], input=data, capture_output=True, check=True, timeout=75).stdout
+
+    if adb("reverse", "--list").strip():
+        raise RuntimeError("Remove USB reverse forwarding on the selected phone before this test")
+    origin = adb("shell", "cmd", "overlay", "lookup", pkg, pkg + ":string/service_origin").decode().strip()
+    if origin != url:
+        raise RuntimeError("APK is configured for a different service")
+    proxy = adb("shell", "settings", "get", "global", "http_proxy").decode().strip()
+    if proxy not in ("null", "", ":0"):
+        raise RuntimeError("Expected a direct connection with no global HTTP proxy")
+    mode = opts.device_decisions
+    requests = []
+    try:
+        for token, operations in [(a, ["write"]), (b, ["read", "write"])]:
+            issued = api("/v1/mk/requests", 201, token, "POST",
+                         {"type": TYPE, "purpose": "根据出行偏好规划行程", "operations": operations})
+            requests.append(issued["id"])
+        data = {"origin": url, "writer": requests[0], "reader": requests[1]}
+        adb("shell", "run-as", pkg, "rm", "-f", "cache/unplug-armed")
+        adb("shell", "run-as", pkg, "tee", "cache/account-smoke.json", ">/dev/null", data=json.dumps(data).encode())
+        args = ["shell", "am", "instrument"]
+        if mode == "direct":
+            args.append("-w")
+        result = adb(*args, "-e", "phase", mode, pkg + ".test/com.fxp.memorykit.AccountSmoke").decode()
+        if mode == "direct":
+            if "result=PASS direct consent" not in result:
+                raise RuntimeError("Device did not confirm both approvals: " + result[:300])
+            for name in ("direct-write.png", "direct-read.png"):
+                screenshot = adb("exec-out", "run-as", pkg, "cat", "cache/" + name)
+                if not screenshot.startswith(b"\x89PNG"):
+                    raise RuntimeError("Missing phone capture")
+                (out / name).write_bytes(screenshot)
+        else:
+            for _ in range(60):
+                check = subprocess.run([*dev, "shell", "run-as", pkg, "test", "-f", "cache/unplug-armed"], capture_output=True)
+                if check.returncode == 0:
+                    break
+                time.sleep(.25)
+            else:
+                raise RuntimeError("Phone did not arm the USB disconnect check")
+            report("ARMED: unplug the selected phone now; native approval waits for USB disconnect and absence of wired power")
+        deadline = time.monotonic() + 270
+        while time.monotonic() < deadline:
+            states = [api("/v1/mk/requests/" + rid, 200, token) for rid, token in zip(requests, (a, b))]
+            if all(state["status"] == "approved" for state in states):
+                if [state["approved"] for state in states] != [["write"], ["read"]]:
+                    raise RuntimeError("Server decisions do not match selected operations")
+                break
+            if any(state["status"] not in ("pending", "approved") for state in states):
+                raise RuntimeError("Consent request expired or denied")
+            time.sleep(1.5)
+        else:
+            report("Timed out waiting for both native approvals; this run did not verify consent")
+            raise TimeoutError("Cloud did not receive both device decisions")
+        if mode == "unplugged":
+            devices = subprocess.check_output(["adb", "devices"], text=True).splitlines()
+            if any(line.split()[:2] == [opts.serial, "device"] for line in devices):
+                raise RuntimeError("USB transport still present at confirmation")
+            report("Both decisions confirmed after the on-device USB/power check; Mac USB transport absent")
+        model = "Android"
+        if mode == "direct":
+            model = adb("shell", "getprop", "ro.product.model").decode().strip()
+        report(model + " native consent over public HTTPS: both requests approved, A write only, B read only; zero reverse forwards")
+        return "/v1/mk/requests/" + requests[1]
+    finally:
+        for rid, token in zip(requests, (a, b)):
+            path = "/v1/mk/requests/" + rid
+            if api(path, 200, token)["status"] == "pending":
+                api(path + "/decision", 200, owner, "POST", {"approved": []})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True)
@@ -34,7 +110,11 @@ def main():
     consent.add_argument("--manual-consent", action="store_true", help="Wait for the owner to use the deployed web app")
     consent.add_argument("--serial", help="Use this Android phone for owner grant and revoke")
     parser.add_argument("--agent-consent", action="store_true", help="Use the independent Agent app to launch the installed Kit")
+    parser.add_argument("--device-decisions", choices=["direct", "unplugged"],
+                        help="Test the native consent UI on a signed-in phone with the test APK installed")
     opts = parser.parse_args()
+    if opts.device_decisions and (not opts.serial or opts.agent_consent):
+        parser.error("--device-decisions needs --serial and is separate from --agent-consent")
     if opts.agent_consent and not opts.serial:
         parser.error("--agent-consent requires --serial")
     url = opts.url.rstrip("/")
@@ -43,10 +123,12 @@ def main():
         parser.error("A trusted HTTPS service origin is required")
     out = opts.out
     out.mkdir(exist_ok=True, parents=True)
-    log = []
+    log_file = out / "cloudflare-memorykit-acceptance.txt"
+    log_file.write_text("")
     def report(line):
         print(line, flush=True)
-        log.append(line)
+        with log_file.open("a") as log:
+            print(line, file=log)
     opener = request.build_opener(NoRedirect())
     def api(path, expected, token=None, method="GET", body=None):
         headers = {"Accept": "application/json", "User-Agent": "MemoryKit-Acceptance/1.0"}
@@ -57,14 +139,20 @@ def main():
             headers["Content-Type"] = "application/json"
             data = json.dumps(body).encode()
         req = request.Request(url + path, data, headers=headers, method=method)
-        try:
-            res = opener.open(req, timeout=20)
-        except error.HTTPError as e:
-            res = e
-        with res:
-            if res.status != expected:
-                raise RuntimeError(f"{method} {path.split('?')[0]} expected {expected}, got {res.status}")
-            return json.load(res)
+        for attempt in range(3):
+            try:
+                try:
+                    res = opener.open(req, timeout=20)
+                except error.HTTPError as e:
+                    res = e
+                with res:
+                    if res.status != expected:
+                        raise RuntimeError(f"{method} {path.split('?')[0]} expected {expected}, got {res.status}")
+                    return json.load(res)
+            except (error.URLError, ConnectionError, TimeoutError):
+                if method != "GET" or attempt == 2:
+                    raise
+                time.sleep(attempt + 1)
     tokens = []
     def login(who):
         owner = who == "owner"
@@ -128,7 +216,7 @@ def main():
                 time.sleep(1)
             raise TimeoutError("Timed out waiting for owner consent")
 
-        if opts.serial:
+        if opts.serial and not opts.device_decisions:
             sys.dont_write_bytecode = True
             spec = importlib.util.spec_from_file_location("device", ROOT / "android/test-device.py")
             device = importlib.util.module_from_spec(spec)
@@ -145,7 +233,9 @@ def main():
                 phone.wait("记忆类别")
                 phone.tap("出行偏好")
         touched = True
-        if opts.agent_consent:
+        if opts.device_decisions:
+            b_request = device_decisions(opts, url, api, owner, a, b, out, report)
+        elif opts.agent_consent:
             demo = "com.fxp.memorykit.demo"
             caller = device.Phone(opts.serial, demo)
             requests = "/v1/mk/requests"
@@ -190,7 +280,7 @@ def main():
             phone.account_login(opts.profile / "owner-login.json", url, check_wrong=True)
             phone.wait("Agent B · agent-b")
             phone.screenshot(out / "account-login-consent.png")
-            report("Pixel login: only username and password; incorrect password rejected; valid login resumed the initiating Agent B request")
+            report("Android login: only username and password; incorrect password rejected; valid login resumed the initiating Agent B request")
             phone.adb("shell", "input", "keyevent", "KEYCODE_BACK")
             pending = requests + "/" + open_request["id"]
             assert api(pending, 200, b)["status"] == "pending"
@@ -218,7 +308,7 @@ def main():
         else:
             grant("agent-a", "write", True)
             grant("agent-b", "read", True)
-        report(("Android owner UI via HTTPS" if phone else "Owner web app" if opts.manual_consent else "Owner HTTPS API") + ": A write only, B read only")
+        report(("Android owner UI via HTTPS" if phone or opts.device_decisions else "Owner web app" if opts.manual_consent else "Owner HTTPS API") + ": A write only, B read only")
         marker = "synthetic-travel-" + uuid.uuid4().hex
         record = agent("agent-a", "remember", marker)
         result = agent("agent-b", "plan", "synthetic-task")
@@ -242,7 +332,7 @@ def main():
             wait_for_owner(False)
         else:
             grant("agent-b", "read", False)
-        if opts.agent_consent:
+        if opts.agent_consent or opts.device_decisions:
             api(b_request + "/decision", 409, owner, "POST", {"approved": ["read"]})
             report("Replay of the original approval after revocation: 409")
         for token in [b, login("agent-b")]:
@@ -273,13 +363,14 @@ def main():
                 assert not any(g["type"] == TYPE for item in directory for g in item["grants"])
                 if record:
                     api(MEM + "/" + record, 404, b)
-                report("Cleanup verified: synthetic memory deleted, both travel grants removed")
+                    report("Cleanup verified: synthetic memory deleted, both travel grants removed")
+                else:
+                    report("Cleanup verified: no remaining travel grants")
         finally:
             for token in tokens:
                 api("/v1/auth/logout", 200, token, "POST", {})
     api("/v1/mk/types", 401, owner)
     report("Logged-out owner session: 401")
-    (out / "cloudflare-memorykit-acceptance.txt").write_text("\n".join(log) + "\n")
 
 
 if __name__ == "__main__":

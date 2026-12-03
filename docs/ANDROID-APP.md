@@ -6,7 +6,7 @@ Agent 可以主动唤起 Android MemoryKit 申请访问某一类记忆，用户�
 
 ## 构建与安装
 
-需要 JDK 17 或 21、Android SDK Platform 35、Android SDK Build Tools 和 ADB。测试使用 Android 16 的 Pixel 10a。APK 的最低版本为 Android 8.0，包名为 `com.fxp.memorykit`。以下命令从仓库根目录执行。
+需要 JDK 17 或 21、Android SDK Platform 35、Android SDK Build Tools 和 ADB。实测机型包括 Android 16 的 Pixel 10a 和努比亚 P0110。APK 的最低版本为 Android 8.0，包名为 `com.fxp.memorykit`。以下命令从仓库根目录执行。
 
 ```sh
 export ANDROID_HOME="$HOME/Library/Android/sdk"
@@ -34,7 +34,7 @@ adb -s "$DEVICE_SERIAL" shell am start -n com.fxp.memorykit/.MainActivity
 
 [网页端登录截图](proof/account-login-web.png)和 [Pixel 登录后的原申请](proof/account-login-consent.png)展示了两个入口。Android 登录页启用了系统截屏保护，真机取证在成功登录后进行。A 只写、B 新会话只读的命令、密钥分发和结果见[公网出行偏好手册](CLOUDFLARE.md#授权并验证出行偏好)。可以对照[授权后](proof/android-memorykit-granted.png)、[撤销后](proof/android-memorykit-revoked.png)和[访问记录](proof/android-memorykit-audit.png)检查结果。
 
-在部署者的 Mac 上运行下面的回归，可验证输错密码、登录后回到原申请、重启免登录。脚本使用同一调试签名的测试 APK，对两个合成申请都点拒绝，最后保留 Pixel 的账号登录状态。测试结果包含脱敏记录与授权页截图。
+在部署者的 Mac 上运行下面的回归，可验证输错密码、登录后回到原申请、重启免登录。脚本使用同一调试签名的测试 APK，对两个合成申请都点拒绝，最后保留该手机的账号登录状态。测试结果包含脱敏记录与授权页截图。
 
 ```sh
 (cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest)
@@ -45,6 +45,26 @@ python3 android/test-account.py --serial "$DEVICE_SERIAL" \
 ```
 
 Pixel 10a 已通过直连 HTTPS 的登录和进程重启验收。最终版本复验时，手机网络出现域名解析及 TLS 连接失败，使用仅对测试进程生效的 USB HTTPS CONNECT 转发完成同样的验证，证书仍由手机校验。测试脚本支持 `--device-proxy-port` 指定已经转发的本机代理端口。[本轮脱敏验收记录](proof/account-login-test.txt)
+
+## 努比亚 P0110 公网直连
+
+安装 1.2.1 或更新版本并登录。日常版自动使用 `https://memorykit.xiaopingfeng.com`，手机可以用自己的 Wi-Fi 访问它。从原域名升级后若看到登录页，使用原账号登录即可，手机无需配置 URL、代理或配对密钥。
+
+1. 在出行助手内打开申请，核对申请者和「出行偏好」，分别允许 A 写入、B 读取。
+2. A 在自己的进程里写入一条合成偏好，B 在新进程里规划行程并自动召回。
+3. 在授权中心收回 B 的读取权限，B 的现有会话和新会话都应收到 403。
+
+<img src="proof/nubia-direct-write.png" width="248" alt="努比亚上 A 的写入授权页"> <img src="proof/nubia-direct-read.png" width="248" alt="努比亚上 B 的读写申请页">
+
+[直连验收的脱敏日志](proof/nubia-direct.txt)。若要在实验设备上复跑，先按上节命令安装测试 APK，确保测试账号没有已有出行授权，然后在仓库根目录执行下列命令。
+
+```sh
+python3 deploy/cloudflare/verify.py --url https://memorykit.xiaopingfeng.com \
+  --profile "$HOME/.memorykit-cloudflare/memorykit-shared" --serial "$DEVICE_SERIAL" \
+  --device-decisions unplugged --containers --out /tmp/memorykit-unplugged
+```
+
+看到 `ARMED` 后，保持手机解锁并拔掉 USB 线。手机上的测试程序会检查 USB 已断开且没有有线供电，然后在原生授权页操作。Mac 通过 HTTPS 查询两份请求的结果、执行两个 Agent 的任务、撤销测试授权并清理合成记录。申请有效期为五分钟，超时后重新运行命令。使用 `--device-decisions direct` 可在连接 USB 调试且无 ADB 反向转发时走同一公网流程并保存两张手机截图。
 
 ## 复跑同一套真机验收
 

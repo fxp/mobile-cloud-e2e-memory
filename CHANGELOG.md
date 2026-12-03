@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Android 1.2.1 and the example Agent now use a Cloudflare custom domain. The nubia P0110 can sign in and grant access over Wi-Fi with no USB relay. The Android guide includes a physical-disconnect acceptance test.
+
 ### Added
 
 - Username and password sign-in for the Android and web owner apps, with a preconfigured Android service and Keystore-protected session restoration.
