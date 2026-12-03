@@ -8,4 +8,8 @@ coverage/
 *.png
 !docs/proof/*.png
 tmp-*
-.DS_Store*.tgz
+.DS_Store
+*.tgz
+!app/memorykit/icon-*.png
+.wrangler/
+__pycache__/

@@ -4,6 +4,20 @@
 >
 > **v1 Status: reference / POC.** v1 不是严格 E2EE，也不是生产加固版本。部署真实用户数据前请阅读 [SECURITY.md](SECURITY.md)。
 
+## 由 Agent 唤起 MemoryKit 授权
+
+出行助手可通过 Android SDK 唤起 MemoryKit，让用户按记忆类别分别同意读取或写入。云端 Agent 可发送手机申请链接，并用自己的会话查询决定。用户在授权中心撤销后，已有会话的下一次读取也会被拒绝。[双 App 操作手册、SDK 示例与 Pixel 真机证据](docs/AGENT-CONSENT.md)
+
+## Cloudflare 共享记忆服务
+
+在[线上授权中心](https://memorykit-shared.fxp007.workers.dev/memorykit/)按类别管理 Agent 读写权限。Cloudflare 保存密文信封，出行偏好由 A 加密、B 在获准的新会话中解密。[接入、密钥分发、部署与公网验收](docs/CLOUDFLARE.md)
+
+## MemoryKit 用户授权 App
+
+在仓库根目录运行 `npm run memorykit:service`，打开 [本机授权中心](http://127.0.0.1:8794/memorykit/)，用终端所示的用户配对文件登录。可按 9 类记忆或按助手分别管理读写权限、即时撤销和查看自己的活动记录。Web App 支持手机布局和主屏幕入口。[使用手册、服务镜像与实测截图](docs/MEMORYKIT-APP.md)
+
+Android 用户可以安装原生 APK，通过 USB 连接本机服务，按类别管理各 Agent 的读取和写入权限。[Android 构建、真机使用手册与截图](docs/ANDROID-APP.md)
+
 ## 出行偏好 · 本机 Vault（v2）
 
 在 Mac 上运行 `npm run travel`，打开终端给出的私有入口。用户可以授予 A 写入出行偏好、授予 B 读取，并随时撤销。B 在新会话的行程任务中自动召回；设备钥匙串持钥，独立存储服务只接收密文。验收命令为 `npm run test:travel`。[图文使用手册与实测证据](docs/TRAVEL-VAULT.md)
@@ -29,7 +43,7 @@
 ```
 
 - 单进程即可跑通，默认零第三方依赖（MySQL 模式需要 `mysql2`）
-- 基线 49 项 + MemoryKit 21 本地 / 17 远程 + Travel 10 + Cloud Agent 8 = **105 项验收**
+- 本地回归 **110 项**，包括基线 49 项、MemoryKit 26 项、MemoryKit HTTP 17 项、Travel 10 项和云端 Agent 8 项
 - 已在移动云 ECS（Ubuntu 22.04 / 2C2G）实际部署验证
 
 ---

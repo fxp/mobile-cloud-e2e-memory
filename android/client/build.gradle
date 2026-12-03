@@ -1,0 +1,7 @@
+plugins { id 'com.android.library' }
+
+android {
+    namespace 'com.fxp.memorykit.client'
+    compileSdk 35
+    defaultConfig { minSdk 26 }
+}

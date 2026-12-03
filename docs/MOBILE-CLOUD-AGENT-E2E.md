@@ -107,3 +107,13 @@ NODE
 5. **结束**：关闭 C 的设备权限，停止验收 CLI、Vault 与 SSH 隧道；若使用专用云资源，按该验收环境的既定回收流程处理。
 
 本地预检中，首次未授权提交产生 0 GET，授权后选到航空方案并产生 1 GET，撤销后原、新进程各提交一次，GET 数保持不变；更新后重新授权，设备选到自驾方案。Linux 容器落盘的两个对象均为密文。[逐次回执与计数](proof/cloud-agent-vm.txt) · [在途撤销等自动化结果](proof/cloud-agent-tests.txt)
+
+## 在移动云 ECS 运行申请 MemoryKit 权限的 Agent A 和 B
+
+Android Kit 的出行链路可独立验收。拓扑为两台移动云 ECS 分别运行 A、B，Pixel 通过 HTTPS 连接 Cloudflare 上的 MemoryKit Service。这个组合验证移动云上的 Agent 身份、申请、召回与撤销。2026 年 12 月 3 日已实测 Pixel、Cloudflare 和本机独立 Linux 容器；下面的 ECS 步骤留作现场验收。现有 OAS 报告记录的是早期服务端版本。
+
+1. 两台 ECS 检出同一提交并安装 Node.js 20。在 A 的专用账户配置 A 的 `pairing.key` 和 `travel.public.pem`，在 B 的专用账户配置 B 的 `pairing.key` 和 `travel.private.pem`。分别设好 `MEMORYKIT_URL`、`MEMORYKIT_AGENT_KEY_FILE` 和 `MEMORYKIT_ENVELOPE_KEY_FILE`。用户配对密钥只交给用户。选择没有既有出行授权的专用实例。
+2. 两机分别访问 `/health`，确认 `contentMode=agent-envelope-v1`。按[接入手册](AGENT-CONSENT.md)从 A 申请 write、从 B 申请 read,write。把各自的申请编号交给手机上的「出行助手」，分别同意 A 写入、B 读取。在两台 ECS 的命令输出中核对 `approved` 数组。
+3. 在 A 运行 `node examples/paired-travel.js remember "验收用合成偏好"`。在 B 新开一个进程运行 `node examples/paired-travel.js plan "验收行程"`，确认自动召回匹配。保留一个已登录的 B 会话用于下一步。用 B 向记录接口读取响应，保存返回字段名与密文摘要。
+4. 在 Pixel 上关闭 B 的读取。在原 B 会话和新登录的 B 会话中分别请求原记录及带类型的列表，四次均应返回 403。再运行 B 的 plan 命令，应回落到默认行程。用 A 的写入权限删除合成记录，再撤销 A 的测试授权。
+5. 归档两台 ECS 的角色、地域、提交号、脱敏时间戳、两个申请的终态、返回码、密文摘要，以及手机上的逐项选择与撤销截图。保留测试前后的授权列表。隐藏配对密钥、Bearer、私钥、申请编号、设备号和云账号。通过条件是请求确实来自两个 ECS 进程、手机完成审批、所有预期拒绝生效且测试数据已清理。

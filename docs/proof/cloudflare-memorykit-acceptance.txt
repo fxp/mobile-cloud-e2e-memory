@@ -1,0 +1,13 @@
+2026-12-03T08:46:46+00:00 | https://memorykit-shared.fxp007.workers.dev | live Cloudflare Worker + Durable Object
+Agent runtime: separate disposable Linux containers; each mounted only its own credentials and content key
+Default deny: A write 403, B typed list 403, agent access to owner directory 403
+Owner web app: A write only, B read only
+Separate Agent A and fresh Agent B processes: write accepted, B automatically recalled and decrypted the exact synthetic value
+Authorized cloud GET returned encrypted envelope only; local plaintext matched; ciphertext SHA-256 0d540e4f2205b1b1202d0d5b9cc6222507976c8094f3f61445cdd73180264976
+A read 403, B write 403, B read of another type 403
+After revoke: old and fresh B sessions both denied on list and detail (403); new planning process used default
+Cleanup verified: synthetic memory deleted, both travel grants removed
+Logged-out owner session: 401
+Worker version: 2f26f9c6-fdab-48d8-a1a8-7010e0a094cb
+Web: all seven deployed assets match repository files. Web owner logged in and logged out successfully.
+Android: Pixel 10a did not complete public-endpoint login during this run; cloud Android UI verification pending.

@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Agent-initiated Android authorization with a client AAR, per-operation consent, expiring requests, cloud-agent links and Pixel-to-Cloudflare acceptance.
+
+- Cloudflare Workers deployment with Durable Object authorization and encrypted records, client-side travel envelopes and live cross-Agent acceptance.
+
+- Native Android owner app for paired MemoryKit services, with per-type read/write controls, access history, and an on-device USB acceptance test.
+
+- Installable MemoryKit permissions app at `/memorykit/`, a local paired service and Docker target, and separate credentials for the owner and each Agent. The app can change a single read or write permission while preserving its expiry. Activity history is scoped to the current owner.
+
 - Paired cloud travel agent with an independently revocable on-device selection grant, a receipt-only task API, and an acceptance runbook for two Mobile Cloud ECS hosts.
 
 - Single-user travel Vault with macOS Keychain encryption, separate write/read grants for two local agents, automatic recall in new sessions, and immediate revocation.

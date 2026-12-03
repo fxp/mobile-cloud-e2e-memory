@@ -1,0 +1,31 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS"/>
+    <application android:label="MemoryKit" android:allowBackup="false" android:fullBackupContent="false"
+        android:enableOnBackInvokedCallback="true" tools:targetApi="33"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/ic_memorykit" android:theme="@style/MemoryKitTheme"
+        android:networkSecurityConfig="@xml/network_security">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".ConsentActivity" android:exported="true"
+            android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="com.fxp.memorykit.REQUEST_AUTHORIZATION"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="memorykit" android:host="authorize"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

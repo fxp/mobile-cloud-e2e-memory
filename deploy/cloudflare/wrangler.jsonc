@@ -1,0 +1,12 @@
+{
+  "name": "memorykit-shared",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "VAULT", "class_name": "MemoryVault" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MemoryVault"] }],
+  "assets": { "binding": "ASSETS", "directory": "../../app/memorykit", "run_worker_first": true, "html_handling": "none" }
+}

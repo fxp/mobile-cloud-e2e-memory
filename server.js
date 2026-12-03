@@ -26,8 +26,11 @@ const {
 } = require('./lib/memory');
 const { deriveSpaceKey } = require('./lib/crypto');
 const { createMemoryKit } = require('./lib/memorykit');
+const { serveApp } = require('./lib/mk-app');
 const mkConsoleHtml = require('./lib/mk-console');
 
+const { prefix: requestPath, handleConsent, transientRequests } = require('./lib/consent');
+const requests = transientRequests();
 const memorykit = createMemoryKit();
 
 function send(res, status, data) {
@@ -108,15 +111,22 @@ function requireRole(ctx, role, label) {
   }
 }
 
-async function handle(req, res) {
+async function handle(req, res, pairing) {
+  if (pairing) pairing.checkOrigin(req);
+  res.setHeader('Cache-Control', 'no-store');
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const path = url.pathname;
   const method = req.method;
 
+  if (method === 'GET' && serveApp(path, res)) return;
+  if (pairing && !(path.startsWith('/v1/mk/') || [
+    '/', '/health', '/v1/owner/login', '/v1/auth/login', '/v1/auth/logout', '/v1/whoami'
+  ].includes(path))) return send(res, 404, { error: '未知接口' });
+
   if (method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
+      'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization,Content-Type',
     });
     return res.end();
@@ -126,12 +136,16 @@ async function handle(req, res) {
   // 直接 404 会被判定为不健康。
   if (method === 'GET' && path === '/') {
     return send(res, 200, {
-      service: 'mobile-cloud-e2e-memory',
+      service: pairing ? 'memorykit' : 'mobile-cloud-e2e-memory',
+      app: '/memorykit/',
       version: pkg.version,
       ok: true,
       store: config.store,
-      authMode: config.authMode,
-      endpoints: [
+      authMode: pairing ? 'paired' : config.authMode,
+      endpoints: pairing ? [
+        'GET /health', 'POST /v1/owner/login', 'POST /v1/auth/login', 'GET /v1/mk/types',
+        'PATCH /v1/mk/grants', 'GET /v1/mk/memories', 'POST /v1/mk/memories',
+      ] : [
         'GET /health',
         'POST /v1/auth/login',
         'POST /v1/auth/logout',
@@ -146,13 +160,17 @@ async function handle(req, res) {
     return send(res, 200, {
       ok: true,
       store: config.store,
-      authMode: config.authMode,
+      authMode: pairing ? 'paired' : config.authMode,
       time: new Date().toISOString(),
     });
   }
 
   if (method === 'POST' && path === '/v1/auth/login') {
     const body = await readBody(req);
+    if (pairing) {
+      const userId = pairing.authenticate(body.agent_id, body.pairing_key);
+      return send(res, 200, login({ agentId: body.agent_id, userId }));
+    }
     const phone = await resolvePhone({
       phone: body.phone,
       code: body.code,
@@ -194,12 +212,20 @@ async function handle(req, res) {
 
   // Owner 授权控制台（静态页面，页面内登录后调用 API）
   if (method === 'GET' && path === '/v1/mk/console') {
+    if (pairing) {
+      res.writeHead(302, { Location: '/memorykit/' });
+      return res.end();
+    }
     return sendHtml(res, 200, mkConsoleHtml());
   }
 
   // 用户本人登录（只做授权，不读写内容）
   if (method === 'POST' && path === '/v1/owner/login') {
     const body = await readBody(req);
+    if (pairing) {
+      const userId = pairing.authenticate(null, body.pairing_key, 'owner');
+      return send(res, 200, ownerLogin({ userId }));
+    }
     const phone = await resolvePhone({
       phone: body.phone,
       code: body.code,
@@ -215,6 +241,19 @@ async function handle(req, res) {
       schema: 'memorykit/v1',
       types: memorykit.typeCatalog(),
     });
+  }
+
+  if (path === requestPath || path.startsWith(requestPath + '/')) {
+    const ctx = authenticate(req);
+    const body = method === 'POST' ? await readBody(req, 4096) : null;
+    const result = handleConsent({ path, method, body, userId: ctx.userId, owner: ctx.role === 'owner',
+      agent: agents[ctx.agentId], store: requests, apply(r, approved) {
+        const scope = { userId: ctx.userId, agentId: r.agentId };
+        const prev = memorykit.listGrants(scope).find(g => g.type === r.type);
+        memorykit.setGrant({ ...scope, type: r.type, expiresAt: prev?.expiresAt,
+          read: !!prev?.read || approved.includes('read'), write: !!prev?.write || approved.includes('write') });
+      } });
+    return send(res, result.status, result.request);
   }
 
   // Agent 自查：每个类型的三态授权
@@ -238,15 +277,20 @@ async function handle(req, res) {
   }
 
   // 用户授权
-  if (method === 'PUT' && path === '/v1/mk/grants') {
+  if (['PUT', 'PATCH'].includes(method) && path === '/v1/mk/grants') {
     const ctx = authenticate(req);
     requireRole(ctx, 'owner', '用户本人');
     const body = await readBody(req);
-    if (!agents[body.agent_id]) {
+    if (!Object.hasOwn(agents, body.agent_id)) {
       throw Object.assign(new Error(`未注册的 Agent: ${body.agent_id || ''}`), {
         status: 400,
         code: 'MK_UNKNOWN_AGENT',
       });
+    }
+    if (method === 'PATCH') {
+      const grant = memorykit.updatePermission({ userId: ctx.userId, agentId: body.agent_id,
+        type: body.type, operation: body.operation, enabled: body.enabled, ifUpdatedAt: body.if_updated_at });
+      return send(res, 200, { grant });
     }
     const grant = memorykit.setGrant({
       userId: ctx.userId,
@@ -365,6 +409,7 @@ async function handle(req, res) {
     requireRole(ctx, 'owner', '用户本人');
     return send(res, 200, {
       items: memorykit.audit({
+        userId: ctx.userId,
         limit: url.searchParams.get('limit') || 50,
         agentId: url.searchParams.get('agent_id') || undefined,
         type: url.searchParams.get('type') || undefined,
@@ -439,9 +484,9 @@ async function handle(req, res) {
   return send(res, 404, { error: 'Not Found' });
 }
 
-function createServer() {
+function createServer({ pairing } = {}) {
   return http.createServer((req, res) => {
-    handle(req, res).catch((err) => {
+    handle(req, res, pairing).catch((err) => {
       const status = err.status || 500;
       if (status >= 500) console.error(err);
       send(res, status, {

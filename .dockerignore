@@ -9,3 +9,7 @@ data
 *.png
 coverage
 .DS_Store
+!app/memorykit/icon-*.png
+android/
+**/.wrangler
+**/.dev.vars*

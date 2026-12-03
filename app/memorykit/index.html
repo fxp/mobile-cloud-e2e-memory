@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#163e38"><meta name="description" content="管理每位 Agent 读取和写入不同类别记忆的权限。">
+  <title>MemoryKit · 我的记忆授权</title>
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css"><script defer src="app.js"></script>
+</head>
+<body>
+<header class="mast"><div class="mast-inner">
+  <div class="brand"><img src="icon-192.png" width="36" height="36" alt=""><span>MemoryKit</span></div>
+  <button id="logout" class="quiet" hidden>退出登录</button>
+</div></header>
+<main>
+  <section id="connect" class="connect">
+    <div class="cover"><img src="icon-512.png" width="104" height="104" alt=""><h1>我的记忆授权</h1><p>你可以选择每一类记忆允许哪些助手读取、哪些助手写入，并随时收回权限。</p></div>
+    <form id="login" class="login"><h2>连接 MemoryKit</h2><p id="hint">正在连接服务…</p>
+      <label id="phone-field" hidden>手机号<input name="phone" type="tel" autocomplete="tel" pattern="1[0-9]{10}" maxlength="11"></label>
+      <label><span id="secret-label">用户配对密钥</span><input name="secret" type="password" autocomplete="off" required></label>
+      <button class="primary" id="enter" disabled>打开授权中心</button>
+    </form>
+  </section>
+  <section id="workspace" hidden>
+    <header class="heading"><div><p class="kicker">MemoryKit / 授权中心</p><h1>我的记忆授权</h1></div>
+      <button id="refresh" class="quiet">刷新权限</button></header>
+    <div class="metrics" aria-label="当前授权概况">
+      <div><span>已共享类别</span><strong id="shared">0</strong></div>
+      <div><span>已授权助手</span><strong id="authorized">0</strong></div>
+    </div>
+    <nav aria-label="授权视图">
+      <button data-view="types" aria-current="page">按记忆类别</button><button data-view="agents">按助手</button><button data-view="audit">活动记录</button>
+    </nav>
+    <div id="panes"><section id="directory" aria-label="浏览授权"></section><section id="detail" aria-label="权限详情"></section></div>
+  </section>
+  <p id="message" role="status" aria-live="polite" hidden></p>
+</main></body></html>

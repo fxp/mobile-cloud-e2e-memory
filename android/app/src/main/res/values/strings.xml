@@ -1,0 +1,4 @@
+<resources>
+    <string name="allow_read">允许读取</string>
+    <string name="allow_write">允许写入</string>
+</resources>

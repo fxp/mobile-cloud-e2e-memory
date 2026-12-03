@@ -1,0 +1,65 @@
+[
+  {
+    "id": "mk.type.profile.identity",
+    "name": "身份资料",
+    "category": "profile",
+    "sensitivity": "high",
+    "description": "姓名、称谓、证件等稳定身份信息"
+  },
+  {
+    "id": "mk.type.profile.contact",
+    "name": "联系方式",
+    "category": "profile",
+    "sensitivity": "high",
+    "description": "手机号、邮箱、地址等"
+  },
+  {
+    "id": "mk.type.preference.travel",
+    "name": "出行偏好",
+    "category": "preference",
+    "sensitivity": "medium",
+    "description": "铁路/飞机/自驾偏好、座位、常去城市"
+  },
+  {
+    "id": "mk.type.preference.food",
+    "name": "饮食偏好",
+    "category": "preference",
+    "sensitivity": "medium",
+    "description": "口味、忌口、餐厅偏好"
+  },
+  {
+    "id": "mk.type.preference.communication",
+    "name": "沟通偏好",
+    "category": "preference",
+    "sensitivity": "low",
+    "description": "语言、长度、语气、回复时间"
+  },
+  {
+    "id": "mk.type.context.project",
+    "name": "项目上下文",
+    "category": "context",
+    "sensitivity": "medium",
+    "description": "正在推进的项目、角色、关键决策"
+  },
+  {
+    "id": "mk.type.context.schedule",
+    "name": "日程安排",
+    "category": "context",
+    "sensitivity": "high",
+    "description": "会议、行程、提醒"
+  },
+  {
+    "id": "mk.type.activity.web",
+    "name": "浏览与操作记录",
+    "category": "activity",
+    "sensitivity": "high",
+    "description": "网页浏览、点击、搜索等行为轨迹"
+  },
+  {
+    "id": "mk.type.health.measurement",
+    "name": "健康指标",
+    "category": "health",
+    "sensitivity": "high",
+    "description": "步数、心率、睡眠等（保留类型，接入需单独授权）"
+  }
+]
