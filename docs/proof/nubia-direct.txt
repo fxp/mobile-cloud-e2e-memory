@@ -27,3 +27,8 @@ Replay of the original approval after revocation: 409
 After revoke: old and fresh B sessions both denied on list and detail (403); new planning process used default
 Cleanup verified: synthetic memory deleted, both travel grants removed
 Logged-out owner session: 401
+
+Separate physical-disconnect attempt, 2026-12-03 20:42–20:47 Asia/Shanghai:
+The device armed the disconnect check. The selected USB transport was still
+online when checked, and the public service received no approvals before the
+wait timed out. No memory was written in this attempt; no travel grants remained.

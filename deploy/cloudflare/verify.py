@@ -81,6 +81,7 @@ def device_decisions(opts, url, api, owner, a, b, out, report):
                 raise RuntimeError("Consent request expired or denied")
             time.sleep(1.5)
         else:
+            report("Timed out waiting for both native approvals; this run did not verify consent")
             raise TimeoutError("Cloud did not receive both device decisions")
         if mode == "unplugged":
             devices = subprocess.check_output(["adb", "devices"], text=True).splitlines()
@@ -122,10 +123,12 @@ def main():
         parser.error("A trusted HTTPS service origin is required")
     out = opts.out
     out.mkdir(exist_ok=True, parents=True)
-    log = []
+    log_file = out / "cloudflare-memorykit-acceptance.txt"
+    log_file.write_text("")
     def report(line):
         print(line, flush=True)
-        log.append(line)
+        with log_file.open("a") as log:
+            print(line, file=log)
     opener = request.build_opener(NoRedirect())
     def api(path, expected, token=None, method="GET", body=None):
         headers = {"Accept": "application/json", "User-Agent": "MemoryKit-Acceptance/1.0"}
@@ -360,13 +363,14 @@ def main():
                 assert not any(g["type"] == TYPE for item in directory for g in item["grants"])
                 if record:
                     api(MEM + "/" + record, 404, b)
-                report("Cleanup verified: synthetic memory deleted, both travel grants removed")
+                    report("Cleanup verified: synthetic memory deleted, both travel grants removed")
+                else:
+                    report("Cleanup verified: no remaining travel grants")
         finally:
             for token in tokens:
                 api("/v1/auth/logout", 200, token, "POST", {})
     api("/v1/mk/types", 401, owner)
     report("Logged-out owner session: 401")
-    (out / "cloudflare-memorykit-acceptance.txt").write_text("\n".join(log) + "\n")
 
 
 if __name__ == "__main__":
