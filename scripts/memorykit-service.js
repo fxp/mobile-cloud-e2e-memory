@@ -36,6 +36,9 @@ const publicURL = process.env.MEMORYKIT_ORIGIN && new URL(process.env.MEMORYKIT_
 if (publicURL && (publicURL.protocol !== 'https:' || publicURL.origin !== process.env.MEMORYKIT_ORIGIN)) {
   throw Error('MEMORYKIT_ORIGIN 需要完整的 HTTPS origin，例如 https://memory.example.org');
 }
+const account = require('../lib/owner-account');
+const verifier = account.verifierFor(require('./owner-account').ownerCredentials(config.dataDir));
+const attempts = new Map();
 const server = createServer({ pairing: {
   checkOrigin(req) {
     const local = 'http://127.0.0.1:' + req.socket.localPort;
@@ -44,6 +47,16 @@ const server = createServer({ pairing: {
         (req.headers.origin && ![local, publicURL?.origin].includes(req.headers.origin))) {
       throw fail(403, '请求来源与服务地址不一致');
     }
+  },
+  accountLogin(input, peer) {
+    const now = Date.now();
+    for (const [ip, bucket] of attempts) if (bucket.until <= now) attempts.delete(ip);
+    const bucket = attempts.get(peer) || { count: 0, until: now + account.windowMs };
+    if (bucket.count >= account.maxAttempts) throw fail(429, '尝试次数过多，请稍后再试');
+    bucket.count++; attempts.set(peer, bucket);
+    if (!account.matchesAccount(verifier, input)) throw fail(401, '用户名或密码不正确');
+    attempts.delete(peer);
+    return userId;
   },
   authenticate(agentId, key, role) {
     const expected = role === 'owner' ? ownerKey : agentKeys.get(agentId);
@@ -55,5 +68,6 @@ server.on('error', err => { console.error('MemoryKit 启动失败', err.message)
 const bind = process.env.MEMORYKIT_CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1';
 server.listen(Number(process.env.MEMORYKIT_PORT ?? 8794), bind, () => {
   console.log('MemoryKit App  http://127.0.0.1:' + server.address().port + '/memorykit/');
+  console.log('用户账号文件  ' + path.join(config.dataDir, 'owner-login.json'));
   console.log('用户配对文件  ' + ownerFile + '\nAgent 配对目录  ' + agentKeysDir);
 });

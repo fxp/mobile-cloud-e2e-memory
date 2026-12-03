@@ -12,7 +12,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 final class MemoryService {
-    static final String USB = "http://127.0.0.1:8794";
     final URI origin;
 
     MemoryService(String address) {
@@ -40,7 +39,7 @@ final class MemoryService {
             c.setInstanceFollowRedirects(false);
             c.setUseCaches(false);
             c.setRequestMethod(method);
-            c.setRequestProperty("User-Agent", "MemoryKit-Android/1.1");
+            c.setRequestProperty("User-Agent", "MemoryKit-Android/1.2");
             c.setRequestProperty("Accept", "application/json");
             if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {
@@ -52,9 +51,10 @@ final class MemoryService {
             }
             int status = c.getResponseCode();
             if (status < 200 || status >= 300) {
-                String message = status == 401 ? "配对密钥无效或会话已过期，请重新连接。" :
+                String message = status == 401 ? (token == null ? "用户名或密码不正确" : "登录已过期，请重新登录") :
+                    status == 429 ? "尝试次数过多，请稍后再试" :
                     status == 410 ? "申请已过期，请助手重新发起。" :
-                    status == 404 ? "当前服务找不到这份申请，请核对服务地址。" :
+                    status == 404 ? "找不到这份申请，请助手重新发起。" :
                     status == 409 ? "授权已变更，请核对最新状态后重试。" : "服务请求失败（HTTP " + status + "）";
                 throw new Failure(status, message);
             }
@@ -67,8 +67,8 @@ final class MemoryService {
         } finally { c.disconnect(); }
     }
 
-    String login(String key) throws Exception {
-        return request("/v1/owner/login", "POST", null, new JSONObject().put("pairing_key", key)).getString("token");
+    String login(String username, String password) throws Exception {
+        return request("/v1/owner/login", "POST", null, new JSONObject().put("username", username).put("password", password)).getString("token");
     }
 
     static final class Directory {

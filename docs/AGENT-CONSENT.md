@@ -4,7 +4,7 @@
 
 ## 在手机上试用
 
-1. 准备已配对的 MemoryKit 服务。现有 Cloudflare 实例的服务地址是 `https://memorykit-shared.fxp007.workers.dev`。用户使用自己的 `owner.key`，每个 Agent 使用各自的 `pairing.key`。如需部署自己的实例，按[Cloudflare 部署与配对说明](CLOUDFLARE.md)生成独立凭据。
+1. 准备已配对的 MemoryKit 服务。现有 Cloudflare 实例的服务地址是 `https://memorykit-shared.fxp007.workers.dev`。用户使用自己的用户名和密码，每个 Agent 使用各自的配对凭据。如需部署自己的实例，按[Cloudflare 部署与配对说明](CLOUDFLARE.md)生成独立凭据。
 2. 在已开启 USB 调试的 Android 手机上安装 MemoryKit 和示例「出行助手」。从仓库根目录执行以下命令。需要 JDK 17 或 21、Android SDK 35 和 ADB。
 
    ```sh
@@ -17,7 +17,7 @@
    adb -s "$DEVICE_SERIAL" install -r android/agent-demo/build/outputs/apk/debug/agent-demo-debug.apk
    ```
 
-3. 在手机上打开 MemoryKit，检查服务地址，输入用户配对密钥，点「打开授权中心」。App 记住上次成功连接的地址。用户令牌只在进程内存中保存，过期时会再次提示登录。手机直接通过 HTTPS 访问 Cloudflare。
+3. 打开 MemoryKit，输入用户名和密码，点「登录」。也可以等助手唤起 MemoryKit 时再登录，成功后会回到原申请。日常版自动连接 Cloudflare，七天内重启 App 可继续使用已登录的会话。
 4. 在 Agent 所在机器运行下方命令。命令使用 **B 自己的配对文件**，输出一条手机链接和一个申请编号，并等待用户决定。用途会展示给用户和服务，填写功能说明即可。
 
    ```sh
@@ -27,7 +27,7 @@
      node examples/request-authorization.js agent-b mk.type.preference.travel read,write "根据出行偏好规划行程"
    ```
 
-5. 在「出行助手」中填入申请编号，点「打开 MemoryKit 授权」。也可以把命令输出的 HTTPS 链接发给用户，用户在 Android Chrome 打开后点同名按钮。云端 Agent 通过自己的产品界面交付链接；HTTPS 页面只负责唤起手机上的 Kit。
+5. 日常使用时点助手发来的手机链接，再点「打开 MemoryKit 授权」。原生助手可以直接通过 SDK 打开授权页。手工演示时也可以把申请编号填入示例「出行助手」。云端 Agent 通过自己的产品界面交付链接；HTTPS 页面只负责唤起手机上的 Kit。
 6. 在 MemoryKit 核对 **Agent B · agent-b**、服务域名和「出行偏好」。只勾选「读取出行偏好」，点「允许所选权限」。调用方回到前台。终端应输出 `"status":"approved"` 和 `"approved":["read"]`。新申请里的操作均默认未选。点「拒绝申请」会结束这次申请；按系统返回键会退出授权页，未决定的申请在签发五分钟后失效。
 
    <img src="proof/agent-consent-prompt.png" width="300" alt="Pixel 10a 上 Agent B 申请读写，用户只选读取">  <img src="proof/agent-consent-return.png" width="300" alt="MemoryKit 处理后返回出行助手">

@@ -36,16 +36,11 @@ public class MainActivity extends Activity {
 
     // Retained across rotation, never written to saved instance state or preferences.
     private static final class Session {
-        MemoryService api = new MemoryService(MemoryService.USB);
+        final MemoryService api;
+        Session(String origin) { api = new MemoryService(origin); }
         String token, selection, tab = "记忆类别";
     }
-    // All Kit activities use the same authenticated origin. Only the origin survives process death.
-    private static final class Owner {
-        final MemoryService api;
-        final String token;
-        Owner(MemoryService api, String token) { this.api = api; this.token = token; }
-    }
-    private static Owner owner;
+    private static String ownerToken;
     private boolean consentScreen;
     private String requestId;
     private JSONObject request;
@@ -59,25 +54,23 @@ public class MainActivity extends Activity {
     private ScrollView scroll;
     private String lastPage;
     private android.window.OnBackInvokedCallback platformBack;
-    private EditText address, secret;
+    private EditText username, password;
+    private Button signIn;
     private final Runnable expiration = () -> { if (resumed && !busy) refresh(); };
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     @Override public void onCreate(Bundle extras) {
         super.onCreate(extras);
         state = (Session) getLastNonConfigurationInstance();
-        if (state == null) state = new Session();
+        if (state == null) state = new Session(getString(R.string.service_origin));
         consentScreen = this instanceof ConsentActivity;
         if (consentScreen) {
             requestId = ConsentActivity.requestId(getIntent());
             if (requestId == null) { finish(); return; }
             if (android.os.Build.VERSION.SDK_INT >= 31) getWindow().setHideOverlayWindows(true);
         }
-        if (owner != null) { state.api = owner.api; state.token = owner.token; }
-        else if (getLastNonConfigurationInstance() == null) {
-            String fallback = consentScreen ? "https://memorykit-shared.fxp007.workers.dev" : MemoryService.USB;
-            state.api = new MemoryService(getSharedPreferences("service", MODE_PRIVATE).getString("origin", fallback));
-        }
+        if (ownerToken == null) ownerToken = LoginSession.read(this);
+        state.token = ownerToken;
         root = column();
         root.setFocusableInTouchMode(true);
         root.setBackgroundColor(PAPER);
@@ -97,9 +90,9 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume(); resumed = true;
         if (isFinishing()) return;
-        if (owner == null && state.token != null) { reset(); render(); }
-        if (owner != null && !owner.token.equals(state.token)) {
-            state.api = owner.api; state.token = owner.token; directory = null; request = null; render();
+        if (ownerToken == null && state.token != null) { reset(); render(); }
+        if (ownerToken != null && !ownerToken.equals(state.token)) {
+            state.token = ownerToken; directory = null; request = null; render();
         }
         if (state.token != null && !busy) refresh();
     }
@@ -162,8 +155,8 @@ public class MainActivity extends Activity {
         String page = login ? "login" : state.tab + "/" + state.selection;
         int offset = page.equals(lastPage) && scroll != null ? scroll.getScrollY() : 0;
         lastPage = page;
-        String draftAddress = address == null ? state.api.origin.toString() : address.getText().toString();
-        address = null; secret = null;
+        String name = username == null ? getSharedPreferences("login", MODE_PRIVATE).getString("username", "") : username.getText().toString();
+        username = null; password = null;
         if (login) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         root.removeAllViews();
@@ -189,7 +182,7 @@ public class MainActivity extends Activity {
             ScrollView current = scroll;
             current.post(() -> current.scrollTo(0, offset));
         }
-        if (login) { loginPage(draftAddress); return; }
+        if (login) { loginPage(name); return; }
         if (state.selection != null) {
             body.addView(button("‹  返回" + state.tab, false, this::goBack), WRAP, WRAP);
             gap(body, 12);
@@ -209,7 +202,7 @@ public class MainActivity extends Activity {
         if (request == null) return;
         LinearLayout c = card();
         c.addView(text(request.optString("agentName") + " · " + request.optString("agentId"), 20, INK, true));
-        c.addView(text(state.api.origin.toString(), 13, MUTED, false)); gap(c, 12);
+        gap(c, 12);
         c.addView(text("助手说明的用途", 14, MUTED, true));
         c.addView(text(request.optString("purpose"), 16, INK, false)); gap(c, 8);
         if (!"pending".equals(request.optString("status"))) {
@@ -251,31 +244,36 @@ public class MainActivity extends Activity {
         setResult(RESULT_OK, new android.content.Intent().putExtra("request_id", requestId).putExtra("status", status));
         finish();
     }
-    private void loginPage(String initialAddress) {
-        LinearLayout cover = column(); pad(cover, 22, 23); cover.setBackground(shape(0xff193f36, 18, false)); body.addView(cover);
-        cover.addView(text(consentScreen ? "确认记忆授权申请" : "我的记忆授权", 30, WHITE, true)); gap(cover, 8);
-        cover.addView(text(consentScreen ? "连接自己的 MemoryKit 服务，查看助手申请的权限。" : "为每一类记忆选择可以读取或写入的助手。", 15, 0xffcde3d2, false)); gap(body, 20);
-        LinearLayout c = card(); c.addView(text("连接服务", 21, INK, true)); gap(c, 12);
-        address = field(c, "服务地址", false); address.setText(initialAddress);
-        gap(c, 10); secret = field(c, "用户配对密钥", true); secret.setHint("输入 owner.key 文件内容");
-        gap(c, 12); c.addView(button(busy ? "正在连接…" : "打开授权中心", true, this::login));
+    private void loginPage(String name) {
+        body.addView(text(consentScreen ? "登录后继续授权" : "登录 MemoryKit", 28, INK, true)); gap(body, 14);
+        LinearLayout c = card();
+        username = field(c, "用户名", false); username.setText(name); gap(c, 12);
+        password = field(c, "密码", true); gap(c, 14);
+        password.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        password.setOnEditorActionListener((v, action, event) -> {
+            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_DONE) return false;
+            login(); return true;
+        });
+        signIn = button("登录", true, this::login); c.addView(signIn);
         if (!notice.isEmpty()) { gap(c, 10); c.addView(text(notice, 14, error ? 0xff883b34 : MUTED, false)); }
-        body.addView(text("USB 连接使用本机回环地址。远程服务使用 HTTPS。", 13, MUTED, false));
     }
-    private EditText field(LinearLayout c, String label, boolean password) {
+    private EditText field(LinearLayout c, String label, boolean isPassword) {
         TextView name = text(label, 14, MUTED, true); c.addView(name);
-        EditText edit = new EditText(this); edit.setSingleLine(); edit.setTextSize(15); edit.setTextColor(INK);
-        edit.setInputType(InputType.TYPE_CLASS_TEXT | (password ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI)
-            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        edit.setSaveEnabled(false); edit.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        edit.setId(View.generateViewId()); name.setLabelFor(edit.getId()); edit.setContentDescription(label);
+        EditText edit = new EditText(this); edit.setSingleLine(); edit.setTextSize(16); edit.setTextColor(INK);
+        edit.setInputType(InputType.TYPE_CLASS_TEXT | (isPassword ? InputType.TYPE_TEXT_VARIATION_PASSWORD :
+            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
+        edit.setSaveEnabled(false);
+        edit.setAutofillHints(isPassword ? View.AUTOFILL_HINT_PASSWORD : View.AUTOFILL_HINT_USERNAME);
+        edit.setId(isPassword ? R.id.owner_password : R.id.owner_username);
+        name.setLabelFor(edit.getId()); edit.setContentDescription(label);
         edit.setEnabled(!busy); c.addView(edit); return edit;
     }
     private interface Work<T> { T run() throws Exception; }
     private interface Result<T> { void apply(T result); }
     private <T> void run(Work<T> work, Result<T> success) {
         if (busy) return;
-        busy = true; error = false; notice = state.token == null ? "" : "正在与服务同步…"; render();
+        busy = true; error = false;
+        if (state.token != null) { notice = "正在与服务同步…"; render(); }
         NETWORK.execute(() -> {
             try {
                 T result = work.run();
@@ -291,33 +289,40 @@ public class MainActivity extends Activity {
                         MemoryService.Failure failure = (MemoryService.Failure)e;
                         if (failure.status == 401) reset();
                         notice = failure.getMessage();
-                    } else notice = "无法与服务同步，请检查服务地址和 USB 或网络连接。";
+                    } else notice = "无法与服务同步，请检查网络连接后重试。";
                     render();
                 });
             }
         });
     }
     private void login() {
-        String key = secret.getText().toString().trim();
-        if (key.isEmpty()) { secret.setError("请输入配对密钥"); return; }
-        MemoryService api;
-        try { api = new MemoryService(address.getText().toString()); }
-        catch (IllegalArgumentException ex) { address.setError("请输入 HTTPS 服务地址或 127.0.0.1 回环地址"); return; }
-        state.api = api; secret.getText().clear();
-        ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(secret.getWindowToken(), 0);
-        run(() -> api.login(key), token -> { state.token = token; owner = new Owner(api, token);
-            getSharedPreferences("service", MODE_PRIVATE).edit().putString("origin", api.origin.toString()).apply();
-            main.post(this::refresh); });
+        if (busy) return;
+        String name = username.getText().toString().trim();
+        String pass = password.getText().toString();
+        if (name.isEmpty()) { username.setError("请输入用户名"); return; }
+        if (pass.isEmpty()) { password.setError("请输入密码"); return; }
+        ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(password.getWindowToken(), 0);
+        username.setEnabled(false); password.setEnabled(false); signIn.setEnabled(false); signIn.setText("正在登录…");
+        run(() -> state.api.login(name, pass), token -> {
+            android.view.autofill.AutofillManager autofill = getSystemService(android.view.autofill.AutofillManager.class);
+            if (autofill != null) autofill.commit();
+            state.token = token; ownerToken = token; LoginSession.save(this, token);
+            getSharedPreferences("login", MODE_PRIVATE).edit().putString("username", name).apply();
+            main.post(this::refresh);
+        });
     }
     private void reset() {
-        if (owner != null && owner.token.equals(state.token)) owner = null;
+        if (state.token != null && state.token.equals(ownerToken)) {
+            ownerToken = null;
+            LoginSession.clear(this);
+        }
         request = null;
         state.token = null; state.selection = null; state.tab = "记忆类别"; directory = null; events = new JSONArray();
         main.removeCallbacks(expiration); verified = false;
     }
     private void logout() {
         MemoryService api = state.api; String token = state.token;
-        reset(); state.api = new MemoryService(MemoryService.USB); notice = "已退出本机登录"; error = false; render();
+        reset(); notice = "已退出登录"; error = false; render();
         NETWORK.execute(() -> { try { api.logout(token); } catch (Exception ignored) { /* Server sessions expire. */ } });
     }
     private void refresh() {

@@ -6,20 +6,15 @@
 
 ## 授权并验证出行偏好
 
-1. 在部署用 Mac 上运行以下命令，将该实例的用户配对密钥粘贴到线上授权中心。该文件和两个 Agent 的密钥保存在仓库之外。
-
-   ```sh
-   profile="$HOME/.memorykit-cloudflare/memorykit-shared"
-   pbcopy < "$profile/owner.key"
-   ```
-
-2. 进入“按记忆类别 → 出行偏好”。在 A 下只启用“允许写入”，在 B 下只启用“允许读取”。Android 客户端的服务地址填 `https://memorykit-shared.fxp007.workers.dev`，使用同一份云实例用户配对密钥。
+1. 打开线上授权中心或 Android MemoryKit，使用部署者交付的用户名和密码登录。Android 日常版自动连接本实例，登录页只有这两个输入框。现有账号仍管理同一份 A、B 授权。
+2. 进入「记忆类别 → 出行偏好」，在 A 下启用写入，在 B 下启用读取。
 
    ![线上授权，A 只写、B 只读](proof/cloudflare-memorykit-grant.png)
 
 3. 从仓库根目录运行两个独立的 Agent 进程。A 加密并上传一条出行偏好；B 只收到行程任务，在新会话中查询最新获准读取的记录，并在本地解密。
 
    ```sh
+   profile="$HOME/.memorykit-cloudflare/memorykit-shared"
    export MEMORYKIT_URL=https://memorykit-shared.fxp007.workers.dev
    MEMORYKIT_AGENT_KEY_FILE="$profile/agent-a/pairing.key" \
    MEMORYKIT_ENVELOPE_KEY_FILE="$profile/agent-a/travel.public.pem" \
@@ -41,7 +36,7 @@
 | 位置 | 可见内容 |
 |---|---|
 | Agent A | 自己输入的正文、该类别的 RSA 公钥、自己的配对密钥 |
-| Cloudflare | 类型、随机记录 ID、Agent、时间、访问结果、密文长度和加密信封；登录时处理配对凭据，持久配置保存校验摘要 |
+| Cloudflare | 类型、随机记录 ID、Agent、时间、访问结果、密文长度和加密信封；通过 HTTPS 验证登录凭据，持久配置保存加盐密码校验值及配对摘要 |
 | Agent B | 自己的配对密钥、该类别的 RSA 私钥，以及服务按当前授权返回的信封及其解密结果 |
 | 用户授权 App | 权限、类别和审计元数据 |
 
@@ -78,4 +73,10 @@ npx wrangler@4.169.1 deploy --config deploy/cloudflare/wrangler.jsonc \
   --secrets-file "$profile/worker-secrets.json"
 ```
 
-在配置中选定自己要使用的 Worker 名称。部署命令只上传三份配对凭据的 SHA-256 校验摘要，以及代码和网页静态文件。后续部署复用原目录。恢复读取能力需要备份对应的内容私钥。[Cloudflare Worker Secrets 文档](https://developers.cloudflare.com/workers/configuration/secrets/)
+新配置目录中会生成仅当前系统用户可读的 `owner-login.json`，包含初始用户名与随机密码。部署者私下交付登录信息。要迁移已有实例，在其原配置目录运行以下命令，再用上面的 Wrangler 部署命令发布。同一目录也可更新账号，在私有文件中改好用户名、密码后重复执行。密码支持 12 到 128 个字符。重新部署新校验值后，原密码登录签发的会话失效，原有 Agent 和授权继续可用。
+
+```sh
+node scripts/owner-account.js "$profile"
+```
+
+Cloudflare Secrets 只接收配对摘要和加盐密码校验值。首次部署时在配置中选定自己的 Worker 名称。内容私钥由获准读取的 Agent 持有。[Cloudflare Worker Secrets 文档](https://developers.cloudflare.com/workers/configuration/secrets/)
