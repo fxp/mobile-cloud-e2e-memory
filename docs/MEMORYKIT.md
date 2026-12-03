@@ -148,18 +148,21 @@ v1 目录（`GET /v1/mk/types`）：
 | 方法 | 路径 | 角色 | 说明 |
 | --- | --- | --- | --- |
 | POST | `/v1/owner/login` | 匿名 | 手机号 + 验证码 → owner 会话 |
+| GET | `/v1/mk/console` | 公开页面 | owner 授权控制台（v1.1） |
 | GET | `/v1/mk/types` | 任意登录 | 类型目录（标准） |
 | GET | `/v1/mk/status` | Agent | 自己的三态授权 |
+| GET | `/v1/mk/agents` | owner | 已注册 Agent + 授权摘要（v1.1） |
 | GET | `/v1/mk/grants?agent_id=` | owner | 查看某 Agent（或全部）授权 |
 | PUT | `/v1/mk/grants` | owner | `{agent_id,type,read,write,expires_in}` |
 | DELETE | `/v1/mk/grants` | owner | `{agent_id,type}` 撤销 |
+| DELETE | `/v1/mk/agents/:agentId/grants` | owner | 撤销该 Agent 全部授权（v1.1） |
 | POST | `/v1/mk/memories` | Agent | `{type,content,tags,metadata}` → 201 |
 | GET | `/v1/mk/memories?type=` | Agent | 仅返回已授权类型 |
 | GET | `/v1/mk/memories/:id` | Agent | 需该类型 read |
 | DELETE | `/v1/mk/memories/:id` | Agent | 需该类型 write |
-| GET | `/v1/mk/audit?limit=` | owner | 访问与授权审计 |
+| GET | `/v1/mk/audit?agent_id=&type=&action=&result=&limit=` | owner | 访问与授权审计（v1.1 支持过滤） |
 
-错误码：`MK_UNKNOWN_TYPE`(400)、`MK_EMPTY_CONTENT`(400)、`MK_TOO_LARGE`(413)、`MK_READ_NOT_AUTHORIZED`(403)、`MK_WRITE_NOT_AUTHORIZED`(403)、`MK_NOT_FOUND`(404)、`MK_INVALID_ID`(400)。
+错误码：`MK_UNKNOWN_TYPE`(400)、`MK_UNKNOWN_AGENT`(400)、`MK_EMPTY_CONTENT`(400)、`MK_TOO_LARGE`(413)、`MK_READ_NOT_AUTHORIZED`(403)、`MK_WRITE_NOT_AUTHORIZED`(403)、`MK_NOT_FOUND`(404)、`MK_INVALID_ID`(400)。
 
 ## 8. 审计
 
@@ -187,7 +190,26 @@ v1 目录（`GET /v1/mk/types`）：
 - `meta.type` / `tags` / `agentId` 明文可见。
 - 没有速率限制与异常检测；`MK_READ_NOT_AUTHORIZED` 用 403 明示，生产可改为 404 以避免存在性泄露。
 
-## 10. 版本与演进
+## 10. v1.1 优化
+
+在 v1 的授权语义之上，补了 5 个可交付能力：
+
+1. **Owner 控制台**：`/v1/mk/console`，可视化 Agent × 类型矩阵，读/写独立开关，一键撤销全部，审计过滤。
+2. **Agent 目录**：`GET /v1/mk/agents`，owner 能看到已注册 Agent 的名称/scopes/授权摘要。
+3. **未注册 Agent 校验**：给不存在的 `agent_id` 授权/解绑返回 `400 MK_UNKNOWN_AGENT`。
+4. **一键解绑**：`DELETE /v1/mk/agents/:agentId/grants`，撤销该 Agent 的全部类型授权并写 `revoke_agent` 审计。
+5. **审计过滤**：`GET /v1/mk/audit?agent_id=&type=&action=&result=`，先过滤再取最后 N 条。
+
+验收：
+
+```text
+npm run test:memorykit          # 21 passed（15 原有 + 6 控制台/目录/解绑/过滤）
+npm run test:memorykit:remote   # 17 passed（部署后远程）
+```
+
+截图与完整实验记录见 [MEMORYKIT-EXPERIMENT.md](MEMORYKIT-EXPERIMENT.md)，设计报告见 [MEMORYKIT-REPORT.md](MEMORYKIT-REPORT.md)。
+
+## 11. 版本与演进
 
 - `schema: memorykit/v1`，与 v1 存储格式兼容（同一个存储适配器、同一套密钥派生）。
 - 待办：锚点分页与增量同步、订阅/回调（对应 HKObserverQuery）、按标签的二级过滤、授权代际（grant revision）与设备级撤销、把 `meta.type` 一并加密。

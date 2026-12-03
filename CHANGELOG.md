@@ -13,6 +13,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 - Single-user travel Vault with macOS Keychain encryption, separate write/read grants for two local agents, automatic recall in new sessions, and immediate revocation.
 - Mobile Cloud ECS ciphertext relay deployment guide, systemd unit, illustrated user guide, and redacted acceptance evidence.
+- OpenCode skill `.opencode/skills/mobile-cloud-e2e-memory/` covering the v1 minimal path, with architecture, pitfalls, deployment, acceptance, case study, and gap-analysis references.
+- `docs/MINIMAL-PATH-PROOF.md` with screenshots and captured runtime evidence.
+- MemoryKit owner authorization console (`GET /v1/mk/console`), Agent catalog (`GET /v1/mk/agents`), unknown-Agent validation (`MK_UNKNOWN_AGENT`), one-click Agent revocation (`DELETE /v1/mk/agents/:agentId/grants`), and filtered audit (`/v1/mk/audit`).
+- MemoryKit acceptance expanded to 21 local checks + 17 remote checks; full report in `docs/MEMORYKIT-REPORT.md` and experiment log in `docs/MEMORYKIT-EXPERIMENT.md`.
 
 ## [0.1.0] - 2026-12-03
 
