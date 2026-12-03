@@ -1,0 +1,81 @@
+# 在 Cloudflare 上使用 MemoryKit
+
+[线上授权中心](https://memorykit-shared.fxp007.workers.dev/memorykit/) · [服务健康检查](https://memorykit-shared.fxp007.workers.dev/health)
+
+这是一个独立的单用户实例，已注册 Agent A 和 Agent B。Worker 提供 HTTPS API 和授权网页，SQLite-backed Durable Object 持久保存授权、短期会话、密文信封和审计。每次访问都从同一个对象检查当前授权。Mac 关机后云服务仍然可用。示例 Agent 可在拥有对应密钥的其他主机上运行。[Cloudflare Durable Objects 文档](https://developers.cloudflare.com/durable-objects/get-started/)
+
+## 授权并验证出行偏好
+
+1. 在部署用 Mac 上运行以下命令，将该实例的用户配对密钥粘贴到线上授权中心。该文件和两个 Agent 的密钥保存在仓库之外。
+
+   ```sh
+   profile="$HOME/.memorykit-cloudflare/memorykit-shared"
+   pbcopy < "$profile/owner.key"
+   ```
+
+2. 进入“按记忆类别 → 出行偏好”。在 A 下只启用“允许写入”，在 B 下只启用“允许读取”。Android 客户端的服务地址填 `https://memorykit-shared.fxp007.workers.dev`，使用同一份云实例用户配对密钥。
+
+   ![线上授权，A 只写、B 只读](proof/cloudflare-memorykit-grant.png)
+
+3. 从仓库根目录运行两个独立的 Agent 进程。A 加密并上传一条出行偏好；B 只收到行程任务，在新会话中查询最新获准读取的记录，并在本地解密。
+
+   ```sh
+   export MEMORYKIT_URL=https://memorykit-shared.fxp007.workers.dev
+   MEMORYKIT_AGENT_KEY_FILE="$profile/agent-a/pairing.key" \
+   MEMORYKIT_ENVELOPE_KEY_FILE="$profile/agent-a/travel.public.pem" \
+     node examples/paired-travel.js remember "优先铁路"
+
+   MEMORYKIT_AGENT_KEY_FILE="$profile/agent-b/pairing.key" \
+   MEMORYKIT_ENVELOPE_KEY_FILE="$profile/agent-b/travel.private.pem" \
+     node examples/paired-travel.js plan "周五去杭州"
+   ```
+
+   预期由 B 输出“周五去杭州 · 规划时采用的出行偏好：优先铁路”。分机运行时，A、B 各自接收对应子目录；用户配对密钥由用户保管。
+
+4. 在网页关闭 B 的“允许读取”。再次运行 B 的命令，它将使用默认行程。旧会话再次读取原记录也会收到 HTTP 403。打开“活动记录”可查看授权变更及被拒绝的读取。
+
+   ![线上撤销 B 的读取权限](proof/cloudflare-memorykit-revoke.png)
+
+## 云端可以看到什么
+
+| 位置 | 可见内容 |
+|---|---|
+| Agent A | 自己输入的正文、该类别的 RSA 公钥、自己的配对密钥 |
+| Cloudflare | 类型、随机记录 ID、Agent、时间、访问结果、密文长度和加密信封；登录时处理配对凭据，持久配置保存校验摘要 |
+| Agent B | 自己的配对密钥、该类别的 RSA 私钥，以及服务按当前授权返回的信封及其解密结果 |
+| 用户授权 App | 权限、类别和审计元数据 |
+
+A 为每条记忆随机生成 AES-256-GCM 密钥和 IV，使用 RSA-3072 OAEP/SHA-256 封装该密钥。认证数据绑定协议版本、记录 ID 和类别。B 解密前核对类别和 ID。Cloudflare 不持有类别私钥，读取接口返回信封。已下载的信封与已取得的明文可被 Agent 留存，撤销阻止后续云端读取。
+
+云实例复用 9 类记忆目录和已有授权客户端。随附配对工具只为本次“出行偏好”生成内容密钥；扩展其他类别或读取方时，须另外向相应 Agent 安全分发该类别的内容密钥。网页上的授权开关控制服务端读写权限。
+
+## 本次实测
+
+2026-12-03，用户在公网网页上完成授权与撤销。A、B 分别在本机 Docker 的两个独立 Linux 容器中运行，每个容器只挂载自己的配对密钥和该角色的内容密钥。B 跨会话召回后，撤销使 B 的新旧会话均收到 403。验收结束后已删除合成记忆，A、B 的测试授权均已清除。随后在 Pixel 10a 上完成了独立 Agent 唤起 Kit、逐项授权、公网召回和撤销的真机验收。[操作步骤与真机日志](AGENT-CONSENT.md)
+
+## 复跑公网验收
+
+在没有既有出行授权的专用实例上执行。脚本分别启动 A 和 B，校验新会话召回、反向越权、跨类别拒绝、撤销及注销，并在结束时删除测试记录和测试授权。测试审计保留在服务中。日志只记录检查结果与密文摘要。
+
+```sh
+docker pull node:20-alpine
+python3 deploy/cloudflare/verify.py \
+  --url "$MEMORYKIT_URL" --profile "$profile" \
+  --containers --out /tmp/memorykit-cloud-proof
+```
+
+加入 `--manual-consent` 可按照终端提示在网页上实际授权和撤销。去掉 `--containers` 则在本机使用独立 Node.js 进程。[公网脱敏验收记录](proof/cloudflare-memorykit-acceptance.txt) · [线上审计截图](proof/cloudflare-memorykit-audit.png)
+
+## 部署到另一个 Cloudflare 账号
+
+在仓库根目录操作。Wrangler 需具备目标账号 Workers 和 Durable Objects 的部署权限。每个独立实例保留各自的本地密钥目录。
+
+```sh
+profile="$HOME/.memorykit-cloudflare/my-memorykit"
+node deploy/cloudflare/init-profile.cjs "$profile"
+npx wrangler@4.169.1 login
+npx wrangler@4.169.1 deploy --config deploy/cloudflare/wrangler.jsonc \
+  --secrets-file "$profile/worker-secrets.json"
+```
+
+在配置中选定自己要使用的 Worker 名称。部署命令只上传三份配对凭据的 SHA-256 校验摘要，以及代码和网页静态文件。后续部署复用原目录。恢复读取能力需要备份对应的内容私钥。[Cloudflare Worker Secrets 文档](https://developers.cloudflare.com/workers/configuration/secrets/)

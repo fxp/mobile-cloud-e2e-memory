@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Live single-owner acceptance. Use a dedicated deployment with no travel grants."""
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib import error, parse, request
+
+ROOT = Path(__file__).resolve().parents[2]
+TYPE = "mk.type.preference.travel"
+MEM = "/v1/mk/memories"
+GRANTS = "/v1/mk/grants"
+
+
+class NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--profile", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--containers", action="store_true", help="Run A and B in separate disposable Linux containers")
+    consent = parser.add_mutually_exclusive_group()
+    consent.add_argument("--manual-consent", action="store_true", help="Wait for the owner to use the deployed web app")
+    consent.add_argument("--serial", help="Use this Android phone for owner grant and revoke")
+    parser.add_argument("--agent-consent", action="store_true", help="Use the independent Agent app to launch the installed Kit")
+    opts = parser.parse_args()
+    if opts.agent_consent and not opts.serial:
+        parser.error("--agent-consent requires --serial")
+    url = opts.url.rstrip("/")
+    loc = parse.urlsplit(url)
+    if loc.scheme != "https" or not loc.hostname or loc.username or loc.password or loc.path or loc.query or loc.fragment:
+        parser.error("A trusted HTTPS service origin is required")
+    out = opts.out
+    out.mkdir(exist_ok=True, parents=True)
+    log = []
+    def report(line):
+        print(line, flush=True)
+        log.append(line)
+    opener = request.build_opener(NoRedirect())
+    def api(path, expected, token=None, method="GET", body=None):
+        headers = {"Accept": "application/json", "User-Agent": "MemoryKit-Acceptance/1.0"}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        data = None
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+            data = json.dumps(body).encode()
+        req = request.Request(url + path, data, headers=headers, method=method)
+        try:
+            res = opener.open(req, timeout=20)
+        except error.HTTPError as e:
+            res = e
+        with res:
+            if res.status != expected:
+                raise RuntimeError(f"{method} {path.split('?')[0]} expected {expected}, got {res.status}")
+            return json.load(res)
+    tokens = []
+    def login(who):
+        owner = who == "owner"
+        filename = "owner.key" if owner else who + "/pairing.key"
+        body = {"pairing_key": (opts.profile / filename).read_text().strip()}
+        if not owner:
+            body["agent_id"] = who
+        token = api("/v1/owner/login" if owner else "/v1/auth/login", 200, method="POST", body=body)["token"]
+        tokens.append(token)
+        return token
+    def agent(who, command, value):
+        env = {**os.environ, "MEMORYKIT_URL": url,
+               "MEMORYKIT_AGENT_KEY_FILE": str(opts.profile / who / "pairing.key"),
+               "MEMORYKIT_ENVELOPE_KEY_FILE": str(opts.profile / who / ("travel.public.pem" if who == "agent-a" else "travel.private.pem"))}
+        if command == "remember":
+            args = ["-e", "require('./examples/paired-travel').run(process.argv.slice(1)).then(r=>console.log(r.id)).catch(()=>process.exit(1))"]
+        else:
+            args = ["examples/paired-travel.js"]
+        cmd = ["node"]
+        if opts.containers:
+            cmd = ["docker", "run", "--rm", "--read-only", "--cap-drop=ALL", "--workdir", "/client",
+                   "-v", str(ROOT / "examples/paired-travel.js") + ":/client/examples/paired-travel.js:ro",
+                   "-v", str(ROOT / "lib/cloud-envelope.js") + ":/client/lib/cloud-envelope.js:ro",
+                   "-v", str((opts.profile / who).resolve()) + ":/pair:ro",
+                   "-e", "MEMORYKIT_URL=" + url, "-e", "MEMORYKIT_AGENT_KEY_FILE=/pair/pairing.key",
+                   "-e", "MEMORYKIT_ENVELOPE_KEY_FILE=/pair/" + Path(env["MEMORYKIT_ENVELOPE_KEY_FILE"]).name,
+                   "node:20-alpine", "node"]
+        return subprocess.check_output([*cmd, *args, command, value], cwd=ROOT, env=env, timeout=90, text=True).strip()
+
+    health = api("/health", 200)
+    assert health["contentMode"] == "agent-envelope-v1" and health["store"] == "durable-object-sqlite"
+    report(datetime.now(timezone.utc).isoformat(timespec="seconds") + " | " + url + " | live Cloudflare Worker + Durable Object")
+    if opts.containers:
+        report("Agent runtime: separate disposable Linux containers; each mounted only its own credentials and content key")
+    phone = None
+    record = None
+    touched = False
+    owner = login("owner")
+    try:
+        a, b = login("agent-a"), login("agent-b")
+        assert api("/v1/whoami", 200, owner)["role"] == "owner"
+        assert api("/v1/whoami", 200, a)["agentId"] == "agent-a"
+        directory = api("/v1/mk/agents", 200, owner)["agents"]
+        if any(g["type"] == TYPE for item in directory for g in item["grants"]):
+            raise RuntimeError("Travel grants already exist; run this acceptance on a dedicated profile")
+        assert len(api("/v1/mk/types", 200, owner)["types"]) == 9
+        api("/v1/mk/agents", 403, a)
+        api(MEM, 403, a, "POST", {"type": TYPE})
+        api(MEM + "?type=" + TYPE, 403, b)
+        report("Default deny: A write 403, B typed list 403, agent access to owner directory 403")
+        def grant(who, op, enabled):
+            api(GRANTS, 200, owner, "PATCH", {"agent_id": who, "type": TYPE, "operation": op, "enabled": enabled})
+
+        def wait_for_owner(read):
+            deadline = time.monotonic() + 180
+            while time.monotonic() < deadline:
+                states = {item["id"]: next((g for g in item["grants"] if g["type"] == TYPE), {})
+                          for item in api("/v1/mk/agents", 200, owner)["agents"]}
+                ga, gb = states["agent-a"], states["agent-b"]
+                if ga.get("write") and not ga.get("read") and bool(gb.get("read")) == read and not gb.get("write"):
+                    return
+                time.sleep(1)
+            raise TimeoutError("Timed out waiting for owner consent")
+
+        if opts.serial:
+            sys.dont_write_bytecode = True
+            spec = importlib.util.spec_from_file_location("device", ROOT / "android/test-device.py")
+            device = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(device)
+            phone = device.Phone(opts.serial)
+            phone.adb("shell", "am", "force-stop", device.PKG)
+            phone.adb("shell", "am", "start", "-W", "-n", device.PKG + "/.MainActivity")
+            phone.tap("服务地址", attr="content-desc")
+            phone.adb("shell", "input", "keycombination", "KEYCODE_CTRL_LEFT", "KEYCODE_A")
+            phone.adb("shell", "input", "keyevent", "KEYCODE_DEL")
+            phone.input(url)
+            phone.wait(url, cls="android.widget.EditText")
+            phone.tap("用户配对密钥", attr="content-desc")
+            field = phone.wait("用户配对密钥", attr="content-desc")
+            if field.get("focused") != "true" or field.get("password") != "true":
+                raise RuntimeError("Owner credential field is not focused")
+            phone.input((opts.profile / "owner.key").read_text().strip())
+            phone.tap("打开授权中心", enabled=True)
+            phone.wait("记忆类别")
+            if not opts.agent_consent:
+                phone.tap("出行偏好")
+        touched = True
+        if opts.agent_consent:
+            demo = "com.fxp.memorykit.demo"
+            caller = device.Phone(opts.serial, demo)
+            requests = "/v1/mk/requests"
+
+            def ask(token, name, ops, allowed, screenshot=None):
+                issued = api(requests, 201, token, "POST", {"type": TYPE, "purpose": "根据出行偏好规划行程", "operations": ops})
+                path = requests + "/" + issued["id"]
+                api(path, 404, a if token == b else b)
+                api(path + "/decision", 403, token, "POST", {"approved": ops})
+                caller.adb("shell", "am", "start", "-S", "-W", "-n", demo + "/.TripActivity", "--es", "request_id", issued["id"])
+                caller.tap("打开 MemoryKit 授权")
+                phone.wait(name)
+                assert phone.wait("允许所选权限").get("enabled") == "false"
+                for op, label in [("read", "读取出行偏好"), ("write", "写入出行偏好")]:
+                    if op in ops:
+                        phone.wait(label, checked=False)
+                    if op in allowed:
+                        phone.tap(label, checked=False)
+                if screenshot:
+                    phone.screenshot(out / screenshot)
+                phone.tap("允许所选权限" if allowed else "拒绝申请", enabled=True)
+                expected = "已返回出行助手 · 用户已" + ("批准" if allowed else "拒绝")
+                caller.wait(expected)
+                if screenshot:
+                    import io
+                    from PIL import Image
+                    import re
+                    nodes = caller.nodes()
+                    info = next(n for n in nodes if n.get("text") == "出行助手")
+                    top = int(re.findall(r"\d+", info.get("bounds"))[1])
+                    bottom = int(re.findall(r"\d+", caller.wait(expected).get("bounds"))[3])
+                    screen = Image.open(io.BytesIO(caller.adb("exec-out", "screencap", "-p")))
+                    screen.crop((0, top, screen.width, bottom)).save(out / "agent-consent-return.png")
+                state = api(path, 200, token)
+                assert state["status"] == ("approved" if allowed else "denied") and state["approved"] == allowed
+                return path
+
+            open_request = api(requests, 201, b, "POST", {"type": TYPE, "operations": ["read"], "purpose": "查看出行偏好"})
+            phone.adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
+                      "-d", open_request["launchUri"], "-p", device.PKG)
+            phone.wait("Agent B · agent-b")
+            phone.adb("shell", "input", "keyevent", "KEYCODE_BACK")
+            pending = requests + "/" + open_request["id"]
+            assert api(pending, 200, b)["status"] == "pending"
+            api(MEM + "?type=" + TYPE, 403, b)
+            api(pending + "/decision", 200, owner, "POST", {"approved": []})
+            report("Cloud Agent deep link opened native Kit; Android Back left request pending with no access")
+            ask(b, "Agent B · agent-b", ["read"], [])
+            api(MEM + "?type=" + TYPE, 403, b)
+            report("Agent B launched Android Kit; owner declined; result returned to caller, server recorded denial, list still 403")
+            ask(a, "Agent A · agent-a", ["write"], ["write"])
+            b_request = ask(b, "Agent B · agent-b", ["read", "write"], ["read"], "agent-consent-prompt.png")
+            report("Agent A requested and received write only; Agent B requested read+write, owner selected only read; callback and authenticated poll matched")
+            phone.adb("shell", "am", "start", "-W", "-n", device.PKG + "/.MainActivity")
+            phone.tap("出行偏好")
+            phone.wait("Agent B 读取 出行偏好", attr="content-desc", checked=True)
+        elif phone:
+            phone.switch("Agent A 写入 出行偏好", False)
+            phone.switch("Agent B 读取 出行偏好", False)
+            phone.screenshot(out / "cloudflare-memorykit-grant.png")
+        elif opts.manual_consent:
+            print("WAIT: grant A write only and B read only in the web app", flush=True)
+            wait_for_owner(True)
+        else:
+            grant("agent-a", "write", True)
+            grant("agent-b", "read", True)
+        report(("Android owner UI via HTTPS" if phone else "Owner web app" if opts.manual_consent else "Owner HTTPS API") + ": A write only, B read only")
+        marker = "synthetic-travel-" + uuid.uuid4().hex
+        record = agent("agent-a", "remember", marker)
+        result = agent("agent-b", "plan", "synthetic-task")
+        assert marker in result
+        report("Separate Agent A and fresh Agent B processes: write accepted, B automatically recalled and decrypted the exact synthetic value")
+        path = MEM + "/" + record
+        raw = api(path, 200, b)
+        assert "content" not in raw and marker not in json.dumps(raw)
+        assert set(raw["envelope"]) == {"v", "alg", "wrappedKey", "iv", "tag", "data"}
+        report("Authorized cloud GET returned encrypted envelope only; local plaintext matched; ciphertext SHA-256 " +
+               hashlib.sha256(raw["envelope"]["data"].encode()).hexdigest())
+        api(path, 403, a)
+        api(MEM, 403, b, "POST", {"type": TYPE, "envelope": raw["envelope"], "id": record})
+        api(MEM + "?type=mk.type.preference.food", 403, b)
+        report("A read 403, B write 403, B read of another type 403")
+        if phone:
+            phone.switch("Agent B 读取 出行偏好", True)
+            phone.screenshot(out / "cloudflare-memorykit-revoke.png")
+        elif opts.manual_consent:
+            print("WAIT: revoke B read in the web app", flush=True)
+            wait_for_owner(False)
+        else:
+            grant("agent-b", "read", False)
+        if opts.agent_consent:
+            api(b_request + "/decision", 409, owner, "POST", {"approved": ["read"]})
+            report("Replay of the original approval after revocation: 409")
+        for token in [b, login("agent-b")]:
+            assert api(path, 403, token)["code"] == "MK_READ_NOT_AUTHORIZED"
+            api(MEM + "?type=" + TYPE, 403, token)
+        assert "默认行程" in agent("agent-b", "plan", "synthetic-task")
+        report("After revoke: old and fresh B sessions both denied on list and detail (403); new planning process used default")
+        audit = api("/v1/mk/audit?limit=40", 200, owner)["items"]
+        assert any(e["action"] == "write" and e["result"] == "OK" for e in audit)
+        assert any(e["action"] == "read" and e["result"] == "DENIED" for e in audit)
+        assert marker not in json.dumps(audit)
+        if phone:
+            phone.tap("‹  返回记忆类别")
+            phone.tap("活动记录")
+            phone.wait("Agent B · 读取记忆")
+            phone.screenshot(out / "cloudflare-memorykit-audit.png")
+            phone.tap("更多")
+            phone.tap("退出登录")
+            phone.wait("打开授权中心")
+    finally:
+        try:
+            if record:
+                api(MEM + "/" + record, 200, a, "DELETE")
+            if touched:
+                for who in ["agent-a", "agent-b"]:
+                    api(GRANTS, 200, owner, "DELETE", {"agent_id": who, "type": TYPE})
+                directory = api("/v1/mk/agents", 200, owner)["agents"]
+                assert not any(g["type"] == TYPE for item in directory for g in item["grants"])
+                if record:
+                    api(MEM + "/" + record, 404, b)
+                report("Cleanup verified: synthetic memory deleted, both travel grants removed")
+        finally:
+            for token in tokens:
+                api("/v1/auth/logout", 200, token, "POST", {})
+    api("/v1/mk/types", 401, owner)
+    report("Logged-out owner session: 401")
+    (out / "cloudflare-memorykit-acceptance.txt").write_text("\n".join(log) + "\n")
+
+
+if __name__ == "__main__":
+    main()

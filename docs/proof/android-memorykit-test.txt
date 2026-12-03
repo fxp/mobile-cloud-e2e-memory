@@ -1,0 +1,14 @@
+Physical USB device: Pixel 10a; Android 16
+Service and agent processes: Mac loopback; isolated temporary profile
+Concurrent owner change: stale phone edit rejected; refreshed before granting
+Phone UI: paired owner login; A write and B read enabled for travel
+Agent A write before grant 403; after grant 201; read 403
+Fresh B process automatically recalled A's synthetic preference
+Agent B write 403; reading another category 403
+Phone UI revoked B: existing and new B sessions 403; fresh plan used default; A still wrote 201
+Phone UI: access history displayed; confirmed full A revoke; existing A write 403
+Phone UI: signed out; login screen restored
+Build verification 2026-12-03: assembleDebug, lintDebug (no issues), APK signature verification passed.
+Installed APK SHA-256 matched local artifact: 8743f0bf7b4786de38a3fe6f7fb8dddbc18e2b56d84650407f698f269c83d230
+Pixel USB to daily service /health: HTTP 200, paired.
+Service regression: 26/26. During simultaneous build an earlier 1-second expiry check failed; changed the test clock to cover 999 ms and 1000 ms deterministically.

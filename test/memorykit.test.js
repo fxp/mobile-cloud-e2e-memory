@@ -233,17 +233,20 @@ test('8. 撤销授权后立即不可见、不可读', async () => {
   assert.equal(read.status, 403);
 });
 
-test('9. 授权可带过期时间，过期即失效', async () => {
+test('9. 授权可带过期时间，过期即失效', async (t) => {
   const owner = await ownerLogin();
   const c = await agentLogin('agent-c');
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
   await grant(owner, 'agent-c', 'mk.type.context.project', true, false, {
     expires_in: 1,
   });
 
+  now += 999;
   const ok = await call('GET', '/v1/mk/memories', { token: c });
   assert.equal(ok.body.total, 1);
 
-  await new Promise((r) => setTimeout(r, 1100));
+  now += 1;
   const expired = await call('GET', '/v1/mk/memories', { token: c });
   assert.equal(expired.body.total, 0);
   const status = await call('GET', '/v1/mk/status', { token: c });

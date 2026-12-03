@@ -161,3 +161,15 @@ test('6. 撤销未注册 Agent 全部授权返回 MK_UNKNOWN_AGENT', async () =>
   assert.equal(r.status, 400);
   assert.equal(r.body.code, 'MK_UNKNOWN_AGENT');
 });
+test('owner 的活动记录只包含自己的访问，先隔离用户再取 limit', async () => {
+  const first = await ownerLogin();
+  const second = (await call('POST', '/v1/owner/login', {
+    body: { phone: '13900139000', code: '123456' },
+  })).body.token;
+  await grant(first, 'agent-a', 'mk.type.preference.travel', false, true);
+  await grant(second, 'agent-b', 'mk.type.preference.food', true, false);
+  const recent = await call('GET', '/v1/mk/audit?limit=1', { token: first });
+  assert.equal(recent.body.items.length, 1);
+  assert.equal(recent.body.items[0].agentId, 'agent-a');
+  assert.equal(recent.body.items[0].type, 'mk.type.preference.travel');
+});

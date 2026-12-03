@@ -1,8 +1,12 @@
 # MemoryKit：Agent 记忆的统一标准（v1）
 
+Agent 可以主动唤起 Android MemoryKit 申请访问某一类记忆，用户确认后返回助手。[调用方式、操作步骤和真机截图](AGENT-CONSENT.md)
+
 > 参照 Apple HealthKit 的「对象类型 + 按类型授权」模型，把 Agent 记忆抽象成**属于用户**的结构化对象，并让用户按类型决定哪个 Agent 能读、哪个能写。
 >
 > 实现见 [`lib/memorykit.js`](../lib/memorykit.js)，验收见 [`test/memorykit.test.js`](../test/memorykit.test.js)，可运行演示见 [`examples/memorykit-demo.sh`](../examples/memorykit-demo.sh)。
+
+授权 App 的启动方式、配对、手机接入和实测操作见[用户手册](MEMORYKIT-APP.md)。
 
 ## 1. 为什么照搬 HealthKit
 
@@ -153,6 +157,7 @@ v1 目录（`GET /v1/mk/types`）：
 | GET | `/v1/mk/status` | Agent | 自己的三态授权 |
 | GET | `/v1/mk/agents` | owner | 已注册 Agent + 授权摘要（v1.1） |
 | GET | `/v1/mk/grants?agent_id=` | owner | 查看某 Agent（或全部）授权 |
+| PATCH | `/v1/mk/grants` | owner | 修改单项读取或写入权限，保留另一项和原有效期 |
 | PUT | `/v1/mk/grants` | owner | `{agent_id,type,read,write,expires_in}` |
 | DELETE | `/v1/mk/grants` | owner | `{agent_id,type}` 撤销 |
 | DELETE | `/v1/mk/agents/:agentId/grants` | owner | 撤销该 Agent 全部授权（v1.1） |

@@ -1,0 +1,10 @@
+<resources>
+    <style name="MemoryKitTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#216A51</item>
+        <item name="android:windowBackground">#F6F8F5</item>
+        <item name="android:statusBarColor">#F6F8F5</item>
+        <item name="android:navigationBarColor">#F6F8F5</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
