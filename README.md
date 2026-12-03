@@ -51,6 +51,7 @@ Android 用户可以安装原生 APK，通过 USB 连接本机服务，按类别
 ## Features · v1
 
 - **MemoryKit standard**: HealthKit-style typed memory (`mk.type.*`) with per-type, per-Agent read/write grants. See [docs/MEMORYKIT.md](docs/MEMORYKIT.md).
+- **OAS-ready**: runs on 移动云 OAS with VNC/SSH; two-agent end-to-end verified. See [docs/OAS-ARCHITECTURE.md](docs/OAS-ARCHITECTURE.md) and [docs/REPORT-OAS-LATEST.md](docs/REPORT-OAS-LATEST.md).
 - **Owner console**: open `/v1/mk/console` to grant/revoke read/write per Agent × type and inspect audit. See [docs/MEMORYKIT-REPORT.md](docs/MEMORYKIT-REPORT.md).
 - **Phone login**: dev OTP for local tests; 移动云号码认证 adapter via `PHONE_AUTH_URL`.
 - **Agent isolation**: each Agent gets a `private:<agentId>` space; shared spaces require explicit membership.
@@ -250,6 +251,8 @@ with `@mobile-cloud-e2e-memory` when using OpenCode in this repo.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | architecture + sequence diagrams, completed/pending matrix |
 | [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | real deployment timeline, failures, evidence |
 | [docs/MEMORYKIT.md](docs/MEMORYKIT.md) | typed memory standard + per-type authorization model |
+| [docs/OAS-ARCHITECTURE.md](docs/OAS-ARCHITECTURE.md) | 移动云 OAS 上的部署架构、端口/网络约束与运维事实 |
+| [docs/REPORT-OAS-LATEST.md](docs/REPORT-OAS-LATEST.md) | 最新方案在 OAS 上的可完成性验收（含截图） |
 | [docs/MEMORYKIT-REPORT.md](docs/MEMORYKIT-REPORT.md) | MemoryKit design, security analysis, deployment, 105-check results |
 | [docs/MEMORYKIT-EXPERIMENT.md](docs/MEMORYKIT-EXPERIMENT.md) | MemoryKit optimization + deployment experiment log with screenshots |
 | [docs/E2E.md](docs/E2E.md) | 49-check acceptance details |
