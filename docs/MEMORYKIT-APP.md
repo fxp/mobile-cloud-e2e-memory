@@ -10,11 +10,7 @@
    npm run memorykit:service
    ```
 
-2. 打开 [本机授权中心](http://127.0.0.1:8794/memorykit/)。在 Mac 的另一终端执行下列命令，把内容粘贴进“用户配对密钥”，点击“打开授权中心”。登录后可以清空剪贴板。
-
-   ```sh
-   pbcopy < ~/.memorykit/pairing/owner.key
-   ```
+2. 打开 [本机授权中心](http://127.0.0.1:8794/memorykit/)，输入用户名和密码，点击「登录」。本机实例的初始账号在服务启动时提示的 `owner-login.json` 中，默认位于 `~/.memorykit`。密码通过私下方式交给用户。
 
 3. 首次使用时所有权限均关闭。默认目录为 `~/.memorykit`。环境变量 `MEMORYKIT_DIR` 可指定独立数据目录，`MEMORYKIT_PORT` 可指定端口。每个目录运行一个服务实例。停止前台服务可按 Ctrl+C；以同一目录重新启动会保留授权和记忆，用户与 Agent 需要重新登录。
 
@@ -59,7 +55,7 @@ memory.example.org {
 }
 ```
 
-在 iPhone Safari 打开 `https://memory.example.org/memorykit/`，使用共享菜单中的“添加到主屏幕”，选择“作为网页 App 打开”。启动图标后使用用户配对密钥登录。离线时无法提交授权变更。手机尺寸已通过浏览器实测，iPhone 真机安装仍待验证。[Apple 操作说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios)
+在 iPhone Safari 打开 `https://memory.example.org/memorykit/`，使用共享菜单中的“添加到主屏幕”，选择“作为网页 App 打开”。启动图标后使用用户名和密码登录。离线时无法提交授权变更。手机尺寸已通过浏览器实测，iPhone 真机安装仍待验证。[Apple 操作说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios)
 
 ## 构建并运行服务镜像
 
@@ -70,7 +66,8 @@ docker build --target memorykit-service -t memorykit-service:local .
 docker run --rm -d --name memorykit-service \
   -p 127.0.0.1:8794:8794 \
   -v memorykit-data:/home/node/.memorykit memorykit-service:local
-docker exec memorykit-service cat /home/node/.memorykit/pairing/owner.key | pbcopy
+docker cp memorykit-service:/home/node/.memorykit/owner-login.json "$HOME/.memorykit-docker-login.json"
+chmod 600 "$HOME/.memorykit-docker-login.json"
 curl -fsS http://127.0.0.1:8794/health
 ```
 
@@ -78,7 +75,7 @@ curl -fsS http://127.0.0.1:8794/health
 
 ## 授权如何执行
 
-- **用户与 Agent 分别配对。** 用户凭据只能换取 owner 会话。每个 Agent 用自己的 ID 和密钥换取短期 Agent 会话。App 只在当前标签页的会话存储中保存短期令牌。用户配对密钥由设备文件保存。真实部署时应隔离 Agent 的进程或系统账户，只挂载它自己的文件；以用户账户运行、能够读取整个数据目录的程序属于受信任端。
+- **用户与 Agent 分别配对。** 用户凭据只能换取 owner 会话。每个 Agent 用自己的 ID 和密钥换取短期 Agent 会话。App 只在当前标签页的会话存储中保存短期令牌。初始登录信息由部署者私下交付。真实部署时应隔离 Agent 的进程或系统账户，只挂载它自己的文件；以用户账户运行、能够读取整个数据目录的程序属于受信任端。
 - **服务逐请求鉴权。** App 使用现有的类型目录、授权库、审计和加密存储。新增的 `PATCH /v1/mk/grants` 接受 `agent_id`、`type`、`operation`（read/write）、`enabled`。App 同时提交上次看到的 `if_updated_at`；冲突返回 409 并重新获取状态。修改单项权限会保留同一记录的另一权限和原到期时间。所有已注册类别的初始权限都关闭。
 - **数据在何处可见。** 配对服务默认将加密记录、授权和主密钥保存在用户设备。服务进程和拥有读取权限的 Agent 可见正文。把这个服务或拥有原文读取权限的 Agent 部署到云主机，该主机也能接触明文。要求云端只收到密文或任务回执的场景，使用仓库的 v2 设备 Vault 和云端委托协议；它使用独立的授权记录。[v2 云端 Agent 方案](CLOUD-AGENT.md)
 - **兼容已有服务。** 更新后的 `npm start` 服务也提供 `/memorykit/`。App 根据其鉴权模式显示开发手机号和验证码，或移动云号码认证令牌输入框，并操作该服务中原有的用户数据。新配对实例有独立身份与数据目录。

@@ -68,10 +68,9 @@ def main():
     tokens = []
     def login(who):
         owner = who == "owner"
-        filename = "owner.key" if owner else who + "/pairing.key"
-        body = {"pairing_key": (opts.profile / filename).read_text().strip()}
-        if not owner:
-            body["agent_id"] = who
+        body = json.loads((opts.profile / "owner-login.json").read_text()) if owner else {
+            "agent_id": who, "pairing_key": (opts.profile / who / "pairing.key").read_text().strip()
+        }
         token = api("/v1/owner/login" if owner else "/v1/auth/login", 200, method="POST", body=body)["token"]
         tokens.append(token)
         return token
@@ -137,19 +136,13 @@ def main():
             phone = device.Phone(opts.serial)
             phone.adb("shell", "am", "force-stop", device.PKG)
             phone.adb("shell", "am", "start", "-W", "-n", device.PKG + "/.MainActivity")
-            phone.tap("服务地址", attr="content-desc")
-            phone.adb("shell", "input", "keycombination", "KEYCODE_CTRL_LEFT", "KEYCODE_A")
-            phone.adb("shell", "input", "keyevent", "KEYCODE_DEL")
-            phone.input(url)
-            phone.wait(url, cls="android.widget.EditText")
-            phone.tap("用户配对密钥", attr="content-desc")
-            field = phone.wait("用户配对密钥", attr="content-desc")
-            if field.get("focused") != "true" or field.get("password") != "true":
-                raise RuntimeError("Owner credential field is not focused")
-            phone.input((opts.profile / "owner.key").read_text().strip())
-            phone.tap("打开授权中心", enabled=True)
-            phone.wait("记忆类别")
+            if any(n.get("text") == "更多" for n in phone.nodes()):
+                phone.tap("更多")
+                phone.tap("退出登录")
+            phone.wait("登录", cls="android.widget.Button")
             if not opts.agent_consent:
+                phone.account_login(opts.profile / "owner-login.json", url)
+                phone.wait("记忆类别")
                 phone.tap("出行偏好")
         touched = True
         if opts.agent_consent:
@@ -193,7 +186,11 @@ def main():
             open_request = api(requests, 201, b, "POST", {"type": TYPE, "operations": ["read"], "purpose": "查看出行偏好"})
             phone.adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
                       "-d", open_request["launchUri"], "-p", device.PKG)
+            phone.wait("登录后继续授权")
+            phone.account_login(opts.profile / "owner-login.json", url, check_wrong=True)
             phone.wait("Agent B · agent-b")
+            phone.screenshot(out / "account-login-consent.png")
+            report("Pixel login: only username and password; incorrect password rejected; valid login resumed the initiating Agent B request")
             phone.adb("shell", "input", "keyevent", "KEYCODE_BACK")
             pending = requests + "/" + open_request["id"]
             assert api(pending, 200, b)["status"] == "pending"
@@ -204,7 +201,9 @@ def main():
             api(MEM + "?type=" + TYPE, 403, b)
             report("Agent B launched Android Kit; owner declined; result returned to caller, server recorded denial, list still 403")
             ask(a, "Agent A · agent-a", ["write"], ["write"])
+            phone.adb("shell", "am", "force-stop", device.PKG)
             b_request = ask(b, "Agent B · agent-b", ["read", "write"], ["read"], "agent-consent-prompt.png")
+            report("After Android process restart, a new Agent request opened straight at consent using the saved session")
             report("Agent A requested and received write only; Agent B requested read+write, owner selected only read; callback and authenticated poll matched")
             phone.adb("shell", "am", "start", "-W", "-n", device.PKG + "/.MainActivity")
             phone.tap("出行偏好")
@@ -262,7 +261,7 @@ def main():
             phone.screenshot(out / "cloudflare-memorykit-audit.png")
             phone.tap("更多")
             phone.tap("退出登录")
-            phone.wait("打开授权中心")
+            phone.wait("登录", cls="android.widget.Button")
     finally:
         try:
             if record:

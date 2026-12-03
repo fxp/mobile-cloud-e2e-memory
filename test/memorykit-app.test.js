@@ -155,3 +155,23 @@ test('过期申请和其他用户的申请均不能审批', () => {
   assert.throws(() => handleConsent({ ...context, owner: true, path: path + '/decision', method: 'POST',
     now, body: { approved: ['read'] } }), { code: 'MK_REQUEST_EXPIRED' });
 });
+
+test('账户登录与原 owner 属于同一记忆库，旧客户端与 Agent 会话继续工作', async () => {
+  const account = JSON.parse(fs.readFileSync(path.join(root, 'owner-login.json')));
+  const loginWith = body => call('/v1/owner/login', 'POST', null, body);
+  const legacy = await call('/v1/whoami', 'GET', await login('owner'));
+  assert.equal((await loginWith({ ...account, password: 'incorrect' })).status, 401);
+  assert.equal((await loginWith({ ...account, username: 'someone-else' })).status, 401);
+  const auth = await loginWith(account);
+  assert.equal(auth.status, 200);
+  assert.equal(auth.body.userId, legacy.body.userId);
+  assert.equal(auth.body.role, 'owner');
+  assert.ok(auth.body.expiresIn > 6 * 86400);
+  assert.equal((await call('/v1/mk/agents', 'GET', auth.body.token)).status, 200);
+  assert.equal((await call('/v1/mk/memories', 'GET', auth.body.token)).status, 403);
+  await call('/v1/auth/logout', 'POST', auth.body.token);
+  assert.equal((await call('/v1/mk/agents', 'GET', auth.body.token)).status, 401);
+  for (let i = 0; i < 8; i++) assert.equal((await loginWith({ ...account, password: 'wrong' })).status, 401);
+  assert.equal((await loginWith(account)).status, 429);
+  assert.ok(await login('agent-b'));
+});

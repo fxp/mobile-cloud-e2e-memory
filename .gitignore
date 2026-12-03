@@ -14,3 +14,5 @@ tmp-*
 !app/memorykit/icon-*.png
 .wrangler/
 __pycache__/
+**/owner-login.json
+**/worker-secrets.json

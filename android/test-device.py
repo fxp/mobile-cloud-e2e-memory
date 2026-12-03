@@ -63,6 +63,33 @@ class Phone:
         # Keep the temporary pairing key out of host process arguments and test output.
         self.adb("shell", stdin=("input text " + shlex.quote(value) + "\n").encode())
 
+    def account_login(self, account_file, origin, check_wrong=False):
+        configured = self.adb("shell", "cmd", "overlay", "lookup", self.package,
+                              self.package + ":string/service_origin").decode().strip()
+        if configured != origin:
+            raise RuntimeError("The installed APK targets a different service")
+        account = json.loads(account_file.read_text())
+        self.wait("用户名", attr="content-desc")
+        fields = [n.get("content-desc") for n in self.nodes() if n.get("class") == "android.widget.EditText"]
+        assert fields == ["用户名", "密码"]
+        self.tap("用户名", attr="content-desc")
+        self.adb("shell", "input", "keycombination", "KEYCODE_CTRL_LEFT", "KEYCODE_A")
+        self.input(account["username"])
+        self.wait(account["username"], cls="android.widget.EditText")
+
+        def enter_password(value):
+            self.tap("密码", attr="content-desc")
+            field = self.wait("密码", attr="content-desc")
+            if field.get("password") != "true" or field.get("focused") != "true":
+                raise RuntimeError("The password field is not focused")
+            self.input(value)
+            self.tap("登录", enabled=True)
+
+        if check_wrong:
+            enter_password("invalid-test-" + os.urandom(8).hex())
+            self.wait("用户名或密码不正确")
+        enter_password(account["password"])
+
     def screenshot(self, file):
         nodes = self.nodes()
         brand = next(n for n in nodes if n.get("text") == "MemoryKit")
@@ -107,15 +134,9 @@ def acceptance(phone, base, profile, out, log):
         return subprocess.check_output(["node", "examples/paired-travel.js", command, value],
                                        cwd=REPO, env=env, text=True, timeout=20)
 
-    phone.adb("shell", "am", "force-stop", PKG)
-    phone.adb("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity")
-    phone.tap("服务地址", attr="content-desc")
-    phone.adb("shell", "input", "keyevent", "KEYCODE_MOVE_END", *(["KEYCODE_DEL"] * 32))
-    phone.input(base)
-    phone.wait(base, cls="android.widget.EditText")
-    phone.tap("用户配对密钥", attr="content-desc")
-    phone.input((profile / "pairing/owner.key").read_text().strip())
-    phone.tap("打开授权中心", enabled=True)
+    phone.adb("shell", "am", "force-stop", phone.package)
+    phone.adb("shell", "am", "start", "-W", "-n", phone.package + "/" + PKG + ".MainActivity")
+    phone.account_login(profile / "owner-login.json", "http://127.0.0.1:18794")
     phone.wait("记忆类别")
     phone.screenshot(out / "android-memorykit-categories.png")
     phone.tap("出行偏好")
@@ -144,7 +165,7 @@ def acceptance(phone, base, profile, out, log):
     request(403, item, a)
     request(403, memories, b, {"type": TYPE, "content": sample})
     request(403, memories + "?type=mk.type.preference.food", b)
-    log.extend(["Phone UI: paired owner login; A write and B read enabled for travel",
+    log.extend(["Phone UI: owner account login; A write and B read enabled for travel",
                 "Agent A write before grant 403; after grant 201; read 403",
                 "Fresh B process automatically recalled A's synthetic preference",
                 "Agent B write 403; reading another category 403"])
@@ -170,7 +191,7 @@ def acceptance(phone, base, profile, out, log):
     log.append("Phone UI: access history displayed; confirmed full A revoke; existing A write 403")
     phone.tap("更多")
     phone.tap("退出登录")
-    phone.wait("打开授权中心")
+    phone.wait("登录", cls="android.widget.Button")
     log.append("Phone UI: signed out; login screen restored")
 
 
@@ -179,10 +200,10 @@ def main():
     parser.add_argument("--serial", required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    phone = Phone(args.serial)
+    phone = Phone(args.serial, PKG + ".localtest")
     if phone.adb("get-state").strip() != b"device":
         raise RuntimeError("Unlock the selected Android device and authorize USB debugging")
-    if not phone.adb("shell", "pm", "path", PKG).strip():
+    if not phone.adb("shell", "pm", "path", phone.package).strip():
         raise RuntimeError("Install the MemoryKit APK first")
     args.out.mkdir(parents=True, exist_ok=True)
     model = phone.adb("shell", "getprop", "ro.product.model").decode().strip()
@@ -198,8 +219,8 @@ def main():
             if not match:
                 raise RuntimeError("Could not start the fixture service")
             port = match.group(1)
-            spec = "tcp:" + port
-            phone.adb("reverse", "--no-rebind", spec, spec)
+            spec = "tcp:18794"
+            phone.adb("reverse", "--no-rebind", spec, "tcp:" + port)
             binding = spec
             acceptance(phone, "http://127.0.0.1:" + port, profile, args.out, log)
             (args.out / "android-memorykit-test.txt").write_text("\n".join(log) + "\n", encoding="utf-8")

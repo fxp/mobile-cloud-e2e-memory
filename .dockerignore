@@ -13,3 +13,5 @@ coverage
 android/
 **/.wrangler
 **/.dev.vars*
+**/owner-login.json
+**/worker-secrets.json

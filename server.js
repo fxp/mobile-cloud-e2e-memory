@@ -27,6 +27,7 @@ const {
 const { deriveSpaceKey } = require('./lib/crypto');
 const { createMemoryKit } = require('./lib/memorykit');
 const { serveApp } = require('./lib/mk-app');
+const { sessionSeconds: accountSessionSeconds } = require('./lib/owner-account');
 const mkConsoleHtml = require('./lib/mk-console');
 
 const { prefix: requestPath, handleConsent, transientRequests } = require('./lib/consent');
@@ -221,7 +222,14 @@ async function handle(req, res, pairing) {
 
   // 用户本人登录（只做授权，不读写内容）
   if (method === 'POST' && path === '/v1/owner/login') {
-    const body = await readBody(req);
+    const body = await readBody(req, pairing ? 4096 : undefined);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return send(res, 400, { error: '需要登录信息' });
+    }
+    if (pairing && (Object.hasOwn(body, 'username') || Object.hasOwn(body, 'password'))) {
+      const userId = pairing.accountLogin(body, req.socket.remoteAddress);
+      return send(res, 200, ownerLogin({ userId, ttlSeconds: accountSessionSeconds }));
+    }
     if (pairing) {
       const userId = pairing.authenticate(null, body.pairing_key, 'owner');
       return send(res, 200, ownerLogin({ userId }));

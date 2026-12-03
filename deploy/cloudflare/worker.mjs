@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import catalog from '../../lib/memory-types.json';
 
+import account from '../../lib/owner-account.js';
 import consent from '../../lib/consent.js';
 
 const agents = [{ id: 'agent-a', name: 'Agent A' }, { id: 'agent-b', name: 'Agent B' }];
@@ -57,6 +58,7 @@ export class MemoryVault extends DurableObject {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, agent TEXT, status TEXT, expires INTEGER, json TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS requests_by_agent ON requests(agent,status,expires);
+      CREATE TABLE IF NOT EXISTS login_limits (peer TEXT PRIMARY KEY, attempts INTEGER NOT NULL, until INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY, principal TEXT NOT NULL, expires INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS grants (agent TEXT, type TEXT, json TEXT NOT NULL, PRIMARY KEY(agent,type));
       CREATE TABLE IF NOT EXISTS memories (id TEXT PRIMARY KEY, type TEXT, source TEXT, created TEXT, envelope TEXT NOT NULL);
@@ -91,10 +93,28 @@ export class MemoryVault extends DurableObject {
     try { expected = JSON.parse(this.env.PAIRING_HASHES)[principal]; } catch { fail(503, 'MK_NOT_CONFIGURED'); }
     if (!/^[a-f0-9]{64}$/.test(expected || '') || typeof key !== 'string' || key.length !== 43 ||
         !timingSafeEqual(Buffer.from(hash(key)), Buffer.from(expected))) fail(401, 'MK_PAIRING_DENIED');
+    return this.session(principal, principal, 900);
+  }
+  accountLogin(input, peer) {
+    const config = this.env.OWNER_ACCOUNT && JSON.parse(this.env.OWNER_ACCOUNT);
+    if (!config) fail(503, 'MK_ACCOUNT_NOT_CONFIGURED', '账户尚未配置');
+    const now = Date.now();
+    this.db.exec('DELETE FROM login_limits WHERE until<=?', now);
+    const bucket = this.rows('SELECT * FROM login_limits WHERE peer=?', peer)[0];
+    if (bucket && bucket.attempts >= account.maxAttempts) fail(429, 'MK_LOGIN_LIMIT', '尝试次数过多，请稍后再试');
+    if (!account.matchesAccount(config, input)) {
+      this.db.exec('INSERT OR REPLACE INTO login_limits VALUES(?,?,?)', peer,
+        (bucket?.attempts || 0) + 1, bucket?.until || now + account.windowMs);
+      fail(401, 'MK_BAD_LOGIN', '用户名或密码不正确');
+    }
+    this.db.exec('DELETE FROM login_limits WHERE peer=?', peer);
+    return this.session('owner', 'account:' + hash(config.digest), account.sessionSeconds);
+  }
+  session(principal, storedPrincipal, ttl) {
     const token = randomBytes(32).toString('base64url');
     this.db.exec('DELETE FROM sessions WHERE expires<=?', Date.now());
-    this.db.exec('INSERT INTO sessions VALUES(?,?,?)', hash(token), principal, Date.now() + 900000);
-    return reply({ token, userId: this.userId, expiresIn: 900, role: principal === 'owner' ? 'owner' : 'agent',
+    this.db.exec('INSERT INTO sessions VALUES(?,?,?)', hash(token), storedPrincipal, Date.now() + ttl * 1000);
+    return reply({ token, userId: this.userId, expiresIn: ttl, role: principal === 'owner' ? 'owner' : 'agent',
       ...(principal !== 'owner' && { agentId: principal }) });
   }
   update(agent, type, b, partial) {
@@ -188,14 +208,24 @@ export class MemoryVault extends DurableObject {
   dispatch(req, b) {
     const { pathname: path, searchParams: q } = new URL(req.url);
     const method = req.method;
-    if (method === 'POST' && path === '/v1/owner/login') return this.login('owner', b.pairing_key);
+    if (method === 'POST' && path === '/v1/owner/login') {
+      if (Object.hasOwn(b, 'username') || Object.hasOwn(b, 'password')) {
+        const peer = hash(req.headers.get('CF-Connecting-IP') || 'local');
+        return this.accountLogin(b, peer);
+      }
+      return this.login('owner', b.pairing_key);
+    }
     if (method === 'POST' && path === '/v1/auth/login') {
       knownAgent(b.agent_id); return this.login(b.agent_id, b.pairing_key);
     }
     const bearer = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get('Authorization') || '');
     if (!bearer) fail(401, 'MK_LOGIN_REQUIRED');
     const digest = hash(bearer[1]);
-    const principal = this.rows('SELECT principal FROM sessions WHERE digest=? AND expires>?', digest, Date.now())[0]?.principal;
+    let principal = this.rows('SELECT principal FROM sessions WHERE digest=? AND expires>?', digest, Date.now())[0]?.principal;
+    if (principal?.startsWith('account:')) {
+      const config = this.env.OWNER_ACCOUNT && JSON.parse(this.env.OWNER_ACCOUNT);
+      principal = config && principal === 'account:' + hash(config.digest) ? 'owner' : null;
+    }
     if (!principal) fail(401, 'MK_LOGIN_REQUIRED');
     if (path === '/v1/whoami' && method === 'GET') {
       return reply({ userId: this.userId, role: principal === 'owner' ? 'owner' : 'agent',

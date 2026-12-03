@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Username and password sign-in for the Android and web owner apps, with a preconfigured Android service and Keystore-protected session restoration.
+
 - Agent-initiated Android authorization with a client AAR, per-operation consent, expiring requests, cloud-agent links and Pixel-to-Cloudflare acceptance.
 
 - Cloudflare Workers deployment with Durable Object authorization and encrypted records, client-side travel envelopes and live cross-Agent acceptance.

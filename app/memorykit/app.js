@@ -221,8 +221,8 @@ $('#logout').onclick = () => run(async () => {
 login.onsubmit = e => {
   e.preventDefault();
   run(async () => {
-    const secret = login.elements.secret.value.trim();
-    const body = mode === 'paired' ? { pairing_key: secret } : mode === 'mobilecloud' ? { phone_token: secret } : { phone: login.elements.phone.value.trim(), code: secret };
+    const secret = login.elements.secret.value;
+    const body = mode === 'paired' ? { username: login.elements.username.value.trim(), password: secret } : mode === 'mobilecloud' ? { phone_token: secret.trim() } : { phone: login.elements.phone.value.trim(), code: secret.trim() };
     const result = await api('/v1/owner/login', 'POST', body);
     login.reset(); session = result.token; sessionStorage.setItem('mk.owner', session);
     await sync(); message();
@@ -231,9 +231,13 @@ login.onsubmit = e => {
 async function connect() {
   const health = await api('/health'); mode = health.authMode;
   const phone = mode === 'dev';
+  const account = mode === 'paired';
+  $('#username-field').hidden = !account; login.elements.username.required = account;
+  login.elements.secret.autocomplete = account ? 'current-password' : 'one-time-code';
   $('#phone-field').hidden = !phone; login.elements.phone.required = phone;
-  $('#secret-label').textContent = phone ? '验证码' : mode === 'mobilecloud' ? '号码认证令牌' : '用户配对密钥';
-  $('#hint').textContent = phone ? '使用当前服务的开发账号登录。' : mode === 'mobilecloud' ? '使用号码认证服务签发的令牌登录。' : '输入本机服务生成的 owner.key 文件内容。';
+  $('#secret-label').textContent = phone ? '验证码' : mode === 'mobilecloud' ? '号码认证令牌' : '密码';
+  $('#hint').textContent = phone ? '使用当前服务的开发账号登录。' : mode === 'mobilecloud' ? '使用号码认证服务签发的令牌登录。' : '';
+  $('#hint').hidden = account;
   if (session) await sync();
 }
 window.addEventListener('online', () => session ? refresh() : run(connect));

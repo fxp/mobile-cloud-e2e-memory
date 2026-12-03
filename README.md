@@ -14,9 +14,9 @@
 
 ## MemoryKit 用户授权 App
 
-在仓库根目录运行 `npm run memorykit:service`，打开 [本机授权中心](http://127.0.0.1:8794/memorykit/)，用终端所示的用户配对文件登录。可按 9 类记忆或按助手分别管理读写权限、即时撤销和查看自己的活动记录。Web App 支持手机布局和主屏幕入口。[使用手册、服务镜像与实测截图](docs/MEMORYKIT-APP.md)
+在仓库根目录运行 `npm run memorykit:service`，打开 [本机授权中心](http://127.0.0.1:8794/memorykit/)，用用户名和密码登录。可按 9 类记忆或按助手分别管理读写权限、即时撤销和查看自己的活动记录。Web App 支持手机布局和主屏幕入口。[使用手册、服务镜像与实测截图](docs/MEMORYKIT-APP.md)
 
-Android 用户可以安装原生 APK，通过 USB 连接本机服务，按类别管理各 Agent 的读取和写入权限。[Android 构建、真机使用手册与截图](docs/ANDROID-APP.md)
+Android 版自动连接已部署的云服务，登录后可按类别管理各 Agent 的读写权限，并在七天内恢复登录。[Android 构建、真机使用手册与截图](docs/ANDROID-APP.md)
 
 ## 出行偏好 · 本机 Vault（v2）
 

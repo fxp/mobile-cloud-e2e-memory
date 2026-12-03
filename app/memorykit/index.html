@@ -15,10 +15,11 @@
 <main>
   <section id="connect" class="connect">
     <div class="cover"><img src="icon-512.png" width="104" height="104" alt=""><h1>我的记忆授权</h1><p>你可以选择每一类记忆允许哪些助手读取、哪些助手写入，并随时收回权限。</p></div>
-    <form id="login" class="login"><h2>连接 MemoryKit</h2><p id="hint">正在连接服务…</p>
+    <form id="login" class="login"><h2>登录 MemoryKit</h2><p id="hint">正在连接服务…</p>
+      <label id="username-field" hidden>用户名<input name="username" type="text" autocomplete="username" maxlength="64"></label>
       <label id="phone-field" hidden>手机号<input name="phone" type="tel" autocomplete="tel" pattern="1[0-9]{10}" maxlength="11"></label>
-      <label><span id="secret-label">用户配对密钥</span><input name="secret" type="password" autocomplete="off" required></label>
-      <button class="primary" id="enter" disabled>打开授权中心</button>
+      <label><span id="secret-label">密码</span><input name="secret" type="password" autocomplete="current-password" required></label>
+      <button class="primary" id="enter" disabled>登录</button>
     </form>
   </section>
   <section id="workspace" hidden>

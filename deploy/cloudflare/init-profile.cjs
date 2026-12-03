@@ -25,6 +25,7 @@ try {
   fs.writeFileSync(path.join(tmp, 'agent-a/travel.public.pem'), publicKey, { mode: 0o600 });
   fs.writeFileSync(path.join(tmp, 'agent-b/travel.private.pem'), privateKey, { mode: 0o600 });
   fs.writeFileSync(path.join(tmp, 'worker-secrets.json'), JSON.stringify({ PAIRING_HASHES: JSON.stringify(hashes) }), { mode: 0o600 });
+  require('../../scripts/owner-account').configureCloud(tmp);
   fs.renameSync(tmp, dest);
   console.log('配对文件保存在 ' + dest);
 } finally {
