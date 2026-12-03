@@ -59,7 +59,7 @@ public final class AccountSmoke extends Instrumentation {
         });
     }
 
-    private void capture() throws Exception {
+    private void capture(String name) throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         int[] result = {-1};
         View view = activity.getWindow().getDecorView();
@@ -67,9 +67,50 @@ public final class AccountSmoke extends Instrumentation {
         PixelCopy.request(activity.getWindow(), bitmap, code -> { result[0] = code; done.countDown(); },
             new Handler(Looper.getMainLooper()));
         if (!done.await(3, TimeUnit.SECONDS) || result[0] != PixelCopy.SUCCESS) throw new AssertionError("Window capture failed");
-        try (FileOutputStream out = new FileOutputStream(new File(getTargetContext().getCacheDir(), "account-consent.png"))) {
+        try (FileOutputStream out = new FileOutputStream(new File(getTargetContext().getCacheDir(), name))) {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
         } finally { bitmap.recycle(); }
+    }
+
+    private boolean cableAttached() {
+        Intent usb = getTargetContext().registerReceiver(null,
+            new android.content.IntentFilter("android.hardware.usb.action.USB_STATE"));
+        Intent power = getTargetContext().registerReceiver(null,
+            new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (usb == null || !usb.hasExtra("connected") || power == null ||
+            !power.hasExtra(android.os.BatteryManager.EXTRA_PLUGGED)) throw new AssertionError("Unknown USB state");
+        int plugged = power.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, -1);
+        return usb.getBooleanExtra("connected", true) || (plugged != 0 && plugged != android.os.BatteryManager.BATTERY_PLUGGED_WIRELESS);
+    }
+
+    private void approve(String id, String agent, String operation, String screenshot) throws Exception {
+        activity = startActivitySync(MemoryKit.authorizationIntent(id).setClass(getTargetContext(), ConsentActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        waitFor(agent);
+        android.widget.CheckBox box = (android.widget.CheckBox)waitFor(operation + "出行偏好");
+        if (box.isChecked() || !box.isEnabled()) throw new AssertionError("Unexpected permission state");
+        runOnMainSync(box::performClick);
+        View allow = waitFor("允许所选权限");
+        if (!allow.isEnabled()) throw new AssertionError("Approval unavailable");
+        capture(screenshot);
+        runOnMainSync(allow::performClick);
+        long end = android.os.SystemClock.elapsedRealtime() + 12000;
+        while (!activity.isFinishing() && android.os.SystemClock.elapsedRealtime() < end) Thread.sleep(100);
+        if (!activity.isFinishing()) throw new AssertionError("Approval did not finish");
+    }
+
+    private void directConsent(JSONObject data, boolean unplugged) throws Exception {
+        if (data.has("deviceProxyPort")) throw new AssertionError("Direct test cannot use a proxy");
+        if (unplugged) {
+            if (!cableAttached()) throw new AssertionError("Connect USB before arming");
+            Files.createFile(new File(getTargetContext().getCacheDir(), "unplug-armed").toPath());
+            long end = android.os.SystemClock.elapsedRealtime() + 245000;
+            while (cableAttached() && android.os.SystemClock.elapsedRealtime() < end) Thread.sleep(250);
+            if (cableAttached()) throw new AssertionError("Still on USB");
+        }
+        approve(data.getString("writer"), "Agent A · agent-a", "写入", "direct-write.png");
+        if (unplugged && cableAttached()) throw new AssertionError("USB reconnected");
+        approve(data.getString("reader"), "Agent B · agent-b", "读取", "direct-read.png");
     }
 
     @Override public void onStart() {
@@ -80,6 +121,12 @@ public final class AccountSmoke extends Instrumentation {
             Files.delete(fixture.toPath());
             String origin = getTargetContext().getString(R.string.service_origin);
             if (!origin.equals(data.getString("origin"))) throw new AssertionError("Wrong APK endpoint");
+            if ("direct".equals(phase) || "unplugged".equals(phase)) {
+                directConsent(data, "unplugged".equals(phase));
+                report.putString("result", "PASS " + phase + " consent");
+                finish(Activity.RESULT_OK, report);
+                return;
+            }
             if (data.has("deviceProxyPort")) {
                 final java.net.Proxy proxy = new java.net.Proxy(java.net.Proxy.Type.HTTP,
                     new java.net.InetSocketAddress("127.0.0.1", data.getInt("deviceProxyPort")));
@@ -109,7 +156,7 @@ public final class AccountSmoke extends Instrumentation {
             waitFor("Agent B · agent-b");
             waitFor("读取出行偏好");
             if (LoginSession.read(getTargetContext()) == null) throw new AssertionError("Missing saved session");
-            if (first) capture();
+            if (first) capture("account-consent.png");
             View deny = waitFor("拒绝申请");
             runOnMainSync(deny::performClick);
             long end = android.os.SystemClock.elapsedRealtime() + 10000;

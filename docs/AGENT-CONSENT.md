@@ -4,7 +4,7 @@
 
 ## 在手机上试用
 
-1. 准备已配对的 MemoryKit 服务。现有 Cloudflare 实例的服务地址是 `https://memorykit-shared.fxp007.workers.dev`。用户使用自己的用户名和密码，每个 Agent 使用各自的配对凭据。如需部署自己的实例，按[Cloudflare 部署与配对说明](CLOUDFLARE.md)生成独立凭据。
+1. 准备已配对的 MemoryKit 服务。现有 Cloudflare 实例的服务地址是 `https://memorykit.xiaopingfeng.com`。用户使用自己的用户名和密码，每个 Agent 使用各自的配对凭据。如需部署自己的实例，按[Cloudflare 部署与配对说明](CLOUDFLARE.md)生成独立凭据。
 2. 在已开启 USB 调试的 Android 手机上安装 MemoryKit 和示例「出行助手」。从仓库根目录执行以下命令。需要 JDK 17 或 21、Android SDK 35 和 ADB。
 
    ```sh
@@ -21,7 +21,7 @@
 4. 在 Agent 所在机器运行下方命令。命令使用 **B 自己的配对文件**，输出一条手机链接和一个申请编号，并等待用户决定。用途会展示给用户和服务，填写功能说明即可。
 
    ```sh
-   export MEMORYKIT_URL=https://memorykit-shared.fxp007.workers.dev
+   export MEMORYKIT_URL=https://memorykit.xiaopingfeng.com
    profile="$HOME/.memorykit-cloudflare/memorykit-shared"
    MEMORYKIT_AGENT_KEY_FILE="$profile/agent-b/pairing.key" \
      node examples/request-authorization.js agent-b mk.type.preference.travel read,write "根据出行偏好规划行程"

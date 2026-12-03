@@ -1,0 +1,29 @@
+2026-12-03 | nubia P0110 | Android 16 | MemoryKit 1.2.1 (4)
+Public origin: https://memorykit.xiaopingfeng.com
+Network check from the phone on Wi-Fi, with the HTTP proxy bypassed:
+- Original workers.dev origin: DNS resolved, TCP connection timed out (6 s).
+- Custom domain bound to the same Cloudflare Worker: TLS certificate verified,
+  GET /health returned 200; durable-object-sqlite / agent-envelope-v1.
+- No adb reverse mappings and no Android global HTTP proxy during acceptance.
+
+Native login and session restoration (USB attached for test control):
+2026-12-03T12:38:57+00:00
+P0110 | Android 16 | https://memorykit.xiaopingfeng.com | native account form and owner session
+Cold start in the original B request: wrong password rejected, correct account login displayed scoped consent, agent received denial
+Second process after force-stop: consent displayed without credentials, agent received denial
+
+Native consent + live service (USB attached for screenshots and test control):
+The two screenshots show the native A/B requests from this run.
+The owner HTTPS API exercised revocation. B was tested in old and fresh sessions.
+2026-12-03T12:41:08+00:00 | https://memorykit.xiaopingfeng.com | live Cloudflare Worker + Durable Object
+Agent runtime: separate disposable Linux containers; each mounted only its own credentials and content key
+Default deny: A write 403, B typed list 403, agent access to owner directory 403
+P0110 native consent over public HTTPS: both requests approved, A write only, B read only; zero reverse forwards
+Android owner UI via HTTPS: A write only, B read only
+Separate Agent A and fresh Agent B processes: write accepted, B automatically recalled and decrypted the exact synthetic value
+Authorized cloud GET returned encrypted envelope only; local plaintext matched; ciphertext SHA-256 8c4646cd3f8f2ed65c832b44198d137ae98af672abd9b396a396fd2e0e2f5d1b
+A read 403, B write 403, B read of another type 403
+Replay of the original approval after revocation: 409
+After revoke: old and fresh B sessions both denied on list and detail (403); new planning process used default
+Cleanup verified: synthetic memory deleted, both travel grants removed
+Logged-out owner session: 401

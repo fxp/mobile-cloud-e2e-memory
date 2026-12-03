@@ -20,7 +20,7 @@ def main():
     cli.add_argument("--serial", required=True)
     cli.add_argument("--profile", type=Path, required=True)
     cli.add_argument("--out", type=Path, required=True)
-    cli.add_argument("--url", default="https://memorykit-shared.fxp007.workers.dev")
+    cli.add_argument("--url", default="https://memorykit.xiaopingfeng.com")
     cli.add_argument("--device-proxy-port", type=int, help="Optional loopback HTTPS CONNECT proxy for this test process only")
     args = cli.parse_args()
     args.out.mkdir(mode=0o700, parents=True, exist_ok=True)

@@ -4,7 +4,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 
 async function main() {
   const [agent_id, type, ops, purpose] = process.argv.slice(2);
-  const origin = new URL(process.env.MEMORYKIT_URL || 'https://memorykit-shared.fxp007.workers.dev');
+  const origin = new URL(process.env.MEMORYKIT_URL || 'https://memorykit.xiaopingfeng.com');
   const loopback = origin.protocol === 'http:' && origin.hostname === '127.0.0.1';
   if (origin.username || origin.password || origin.href !== origin.origin + '/' ||
       (!loopback && origin.protocol !== 'https:')) throw new Error('请配置可信服务的 HTTPS 根地址');

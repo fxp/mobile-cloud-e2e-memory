@@ -1,8 +1,10 @@
 # 在 Cloudflare 上使用 MemoryKit
 
-[线上授权中心](https://memorykit-shared.fxp007.workers.dev/memorykit/) · [服务健康检查](https://memorykit-shared.fxp007.workers.dev/health)
+[线上授权中心](https://memorykit.xiaopingfeng.com/memorykit/) · [服务健康检查](https://memorykit.xiaopingfeng.com/health)
 
 这是一个独立的单用户实例，已注册 Agent A 和 Agent B。Worker 提供 HTTPS API 和授权网页，SQLite-backed Durable Object 持久保存授权、短期会话、密文信封和审计。每次访问都从同一个对象检查当前授权。Mac 关机后云服务仍然可用。示例 Agent 可在拥有对应密钥的其他主机上运行。[Cloudflare Durable Objects 文档](https://developers.cloudflare.com/durable-objects/get-started/)
+
+Android 日常版和 Agent 的申请链接使用 `memorykit.xiaopingfeng.com`。该域名绑定在同一个 Worker 上，已有账号、授权和密文记录继续使用原来的 Durable Object。旧版客户端仍可通过原 workers.dev 入口访问。切换到新域名的 APK 后，首次使用可能需要重新登录一次。[Cloudflare 自定义域名机制](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
 
 ## 授权并验证出行偏好
 
@@ -15,7 +17,7 @@
 
    ```sh
    profile="$HOME/.memorykit-cloudflare/memorykit-shared"
-   export MEMORYKIT_URL=https://memorykit-shared.fxp007.workers.dev
+   export MEMORYKIT_URL=https://memorykit.xiaopingfeng.com
    MEMORYKIT_AGENT_KEY_FILE="$profile/agent-a/pairing.key" \
    MEMORYKIT_ENVELOPE_KEY_FILE="$profile/agent-a/travel.public.pem" \
      node examples/paired-travel.js remember "优先铁路"
@@ -48,6 +50,8 @@ A 为每条记忆随机生成 AES-256-GCM 密钥和 IV，使用 RSA-3072 OAEP/SH
 
 2026-12-03，用户在公网网页上完成授权与撤销。A、B 分别在本机 Docker 的两个独立 Linux 容器中运行，每个容器只挂载自己的配对密钥和该角色的内容密钥。B 跨会话召回后，撤销使 B 的新旧会话均收到 403。验收结束后已删除合成记忆，A、B 的测试授权均已清除。随后在 Pixel 10a 上完成了独立 Agent 唤起 Kit、逐项授权、公网召回和撤销的真机验收。[操作步骤与真机日志](AGENT-CONSENT.md)
 
+努比亚 P0110 在同一 Wi-Fi 下访问旧入口时 TCP 连接超时。切换到自定义域名后，手机通过了 HTTPS 证书校验、账号登录和逐项授权。两个独立的 Agent 容器完成了共享与撤销验收。[努比亚操作步骤、截图与日志](ANDROID-APP.md#努比亚-p0110-公网直连)
+
 ## 复跑公网验收
 
 在没有既有出行授权的专用实例上执行。脚本分别启动 A 和 B，校验新会话召回、反向越权、跨类别拒绝、撤销及注销，并在结束时删除测试记录和测试授权。测试审计保留在服务中。日志只记录检查结果与密文摘要。
@@ -63,7 +67,7 @@ python3 deploy/cloudflare/verify.py \
 
 ## 部署到另一个 Cloudflare 账号
 
-在仓库根目录操作。Wrangler 需具备目标账号 Workers 和 Durable Objects 的部署权限。每个独立实例保留各自的本地密钥目录。
+先将 `wrangler.jsonc` 中的 `routes[].pattern` 换成自己 Cloudflare 活跃区域下的空闲主机名，并在 Android 构建时用 `-PmemoryKitOrigin=https://你的主机名` 指向它。若只使用 workers.dev，可移除自定义域名项并使用该实例的实际地址。Wrangler 需具备目标账号 Workers 和 Durable Objects 的部署权限。每个独立实例保留各自的本地密钥目录。
 
 ```sh
 profile="$HOME/.memorykit-cloudflare/my-memorykit"

@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 
 def usbTest = providers.gradleProperty('memoryKitUsbTest').isPresent()
 def origin = usbTest ? 'http://127.0.0.1:18794' : providers.gradleProperty('memoryKitOrigin')
-    .getOrElse('https://memorykit-shared.fxp007.workers.dev')
+    .getOrElse('https://memorykit.xiaopingfeng.com')
 if (!usbTest && !(origin ==~ /https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?/)) {
     throw new GradleException('memoryKitOrigin must be an HTTPS origin')
 }
@@ -19,8 +19,8 @@ android {
         testInstrumentationRunner 'com.fxp.memorykit.AccountSmoke'
         if (usbTest) applicationIdSuffix '.localtest'
         resValue 'string', 'service_origin', origin
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.2.1'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
