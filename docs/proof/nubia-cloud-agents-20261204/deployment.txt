@@ -1,0 +1,7 @@
+2026-12-04 | Cloudflare deployments list (control plane); custom-domain TLS / anonymous invocation checks
+No application body, secret or session handle is included.
+memorykit-agent-a | memorykit-agent-a.xiaopingfeng.com | 2026-12-04T08:31:42.56365Z | e9aeb636-c4c6-421c-9e63-67762d0e774f | 100%
+memorykit-agent-b | memorykit-agent-b.xiaopingfeng.com | 2026-12-04T08:31:35.513687Z | dbb1a624-c57b-4eb1-b670-2882175c71cc | 100%
+Both anonymous HTTPS calls returned 401; client verified both TLS certificates.
+Each Worker has its own INVOKE_KEY, PAIRING_KEY and CONTENT_KEY. A has only the public content key, B the private key.
+Both Workers bind MEMORYKIT to memorykit-shared. Application observability disabled; preview URLs disabled.

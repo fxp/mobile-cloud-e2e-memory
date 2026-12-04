@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes, generateKeyPairSync } from 'node:crypto';
+import worker from '../deploy/cloudflare/agents/worker.mjs';
+
+test('deployed travel agents isolate callers, retain only encrypted reader sessions and recheck grants', async () => {
+  const keys = generateKeyPairSync('rsa', { modulusLength: 3072, publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+  let granted = true, stored;
+  const sessions = new Map();
+  const reply = (data, status = 200) => Response.json(data, { status });
+  const vault = { async fetch(url, init) {
+    const path = new URL(url).pathname;
+    const body = init.body && JSON.parse(init.body);
+    if (path === '/v1/auth/login') {
+      const token = randomBytes(32).toString('base64url');
+      sessions.set(token, body.agent_id);
+      return reply({ token });
+    }
+    const token = init.headers.Authorization.slice(7);
+    assert(sessions.has(token));
+    if (path === '/v1/auth/logout') { sessions.delete(token); return reply({ ok: true }); }
+    if (!granted) return reply({ code: 'MK_READ_NOT_AUTHORIZED' }, 403);
+    if (init.method === 'POST') { assert.equal(sessions.get(token), 'agent-a'); stored = body; return reply({ id: body.id }, 201); }
+    assert.equal(sessions.get(token), 'agent-b');
+    return reply(path.endsWith('/memories') ? { items: [{ id: stored.id }] } : stored);
+  } };
+  const env = (id, key) => ({ AGENT_ID: id, PAIRING_KEY: randomBytes(32).toString('hex'), INVOKE_KEY: id + '-caller',
+    CONTENT_KEY: key, VERSION: { id }, MEMORYKIT: vault });
+  const a = env('agent-a', keys.publicKey), b = env('agent-b', keys.privateKey);
+  const call = (agent, path, body, session, key = agent.INVOKE_KEY) => worker.fetch(new Request('https://fixture.test' + path, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json',
+      ...(session && { 'X-Agent-Session': session }) }, body: JSON.stringify(body),
+  }), agent);
+  assert.equal((await call(a, '/remember', {}, null, b.INVOKE_KEY)).status, 401);
+  assert.equal((await call(a, '/plan', {})).status, 404);
+  assert.equal((await call(b, '/remember', {})).status, 404);
+  const sample = '合成样例：优先铁路';
+  assert.equal((await call(a, '/remember', { preference: sample })).status, 201);
+  assert(!JSON.stringify(stored).includes(sample));
+  assert.equal(sessions.size, 0);
+  const first = await call(b, '/plan', { task: '行程', keepSession: true });
+  assert.equal(first.headers.get('X-Agent-Session-Mode'), 'fresh');
+  const { message, session } = await first.json();
+  assert(message.endsWith(sample));
+  assert.equal(sessions.size, 1);
+  assert(!session.includes([...sessions.keys()][0]));
+  assert.equal((await call(b, '/plan', { task: '行程' }, 'invalid')).status, 401);
+  granted = false;
+  for (const handle of [session, null]) {
+    const denied = await call(b, '/plan', { task: '行程' }, handle);
+    assert.equal(denied.status, 403);
+    assert.deepEqual(await denied.json(), { code: 'MK_READ_NOT_AUTHORIZED' });
+  }
+  assert.equal((await call(b, '/session/close', {}, session)).status, 200);
+  assert.equal(sessions.size, 0);
+});
