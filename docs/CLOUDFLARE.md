@@ -6,6 +6,31 @@
 
 Android 日常版和 Agent 的申请链接使用 `memorykit.xiaopingfeng.com`。该域名绑定在同一个 Worker 上，已有账号、授权和密文记录继续使用原来的 Durable Object。旧版客户端仍可通过原 workers.dev 入口访问。切换到新域名的 APK 后，首次使用可能需要重新登录一次。[Cloudflare 自定义域名机制](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
 
+## 把 A 和 B 部署成云端服务
+
+线上有三个独立 Worker。手机继续连接 `memorykit.xiaopingfeng.com`。A 在 `memorykit-agent-a.xiaopingfeng.com` 接收写入任务，B 在 `memorykit-agent-b.xiaopingfeng.com` 接收行程任务。两个 Agent 通过 Service Binding 访问已有 MemoryKit Worker，每次读写都会检查当前授权。Mac 可以在部署后退出。[Cloudflare Service Bindings](https://developers.cloudflare.com/workers/wrangler/configuration/#service-bindings)
+
+A 只持有自己的配对凭据、调用密钥和出行类别公钥。B 只持有自己的配对凭据、调用密钥和类别私钥。三者使用不同的 Worker 配置，MemoryKit 存储服务收到的是密文信封。云端 A 加密前、云端 B 解密后会在各自的运行内存处理正文；采用同一云厂商时，该厂商仍属于 Agent 的运行环境信任边界。服务关闭应用可观测日志，响应均设置为 `no-store`。[Cloudflare Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+先部署 MemoryKit，再把 `deploy/cloudflare/agents/agent-{a,b}.jsonc` 中的域名和服务绑定名称调整到目标实例。用已有配对目录逐个发布。
+
+```sh
+profile="$HOME/.memorykit-cloudflare/memorykit-shared"
+python3 deploy/cloudflare/agents/deploy.py agent-a --profile "$profile"
+python3 deploy/cloudflare/agents/deploy.py agent-b --profile "$profile"
+```
+
+部署程序在对应角色目录生成并复用 `invoke.key`，通过临时文件一次上传这个角色的三个 Secrets。把调用密钥通过安全渠道交给对应的调用后端。调用方使用 HTTPS POST、JSON 和 `Authorization: Bearer <本角色的调用密钥>`，禁止将密钥放入请求 URL 或前端 App。
+
+| 服务和路径 | 请求体 | 响应 |
+| --- | --- | --- |
+| A 或 B 的 `/authorize` | `{"purpose":"根据出行偏好规划行程","operations":["read"]}`，按 Agent 需要指定操作 | 201，返回原生唤起地址 `launchUri` 及短期申请 ID。出行助手使用 Android SDK 唤起 Kit，用户在手机确认。 |
+| A 的 `/remember` | `{"preference":"优先铁路"}` | 授权后 201，A 加密后提交并返回记录 ID。 |
+| B 的 `/plan` | `{"task":"规划周五行程"}` | 每次默认新登录。授权后 200，B 自动查找最新一条偏好并解密。没有记录时使用默认行程，读取权限被撤销时返回 403。 |
+| B 的 `/session/close` | `{}` 并携带 `X-Agent-Session` | 200，注销持续会话。 |
+
+同一对话要复用 B 会话时，在首次 `/plan` 的请求体中增加 `"keepSession":true`，以后的请求将返回的 `session` 放入 `X-Agent-Session`。此句柄为短期加密凭据，十分钟内有效，调用方仍需自己的调用密钥。B 每次都重新检查读取权限。手机撤销后，旧会话的下一次规划也只返回拒绝码。[努比亚云端双 Agent 实测与复跑命令](REPORT-NUBIA-20261204.md#云端-a-和-b-实测)
+
 ## 授权并验证出行偏好
 
 1. 打开线上授权中心或 Android MemoryKit，使用部署者交付的用户名和密码登录。Android 日常版自动连接本实例，登录页只有这两个输入框。现有账号仍管理同一份 A、B 授权。

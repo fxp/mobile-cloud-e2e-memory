@@ -28,6 +28,7 @@ public final class AccountSmoke extends Instrumentation {
     @Override public void onCreate(Bundle args) { super.onCreate(args); phase = args.getString("phase"); start(); }
 
     private View find(View v, String label) {
+        if (label.equals(v.getContentDescription())) return v;
         if (v instanceof TextView && !(v instanceof EditText) && label.contentEquals(((TextView)v).getText())) return v;
         if (v instanceof ViewGroup) {
             ViewGroup group = (ViewGroup)v;
@@ -92,11 +93,56 @@ public final class AccountSmoke extends Instrumentation {
         runOnMainSync(box::performClick);
         View allow = waitFor("允许所选权限");
         if (!allow.isEnabled()) throw new AssertionError("Approval unavailable");
+        waitForIdleSync();
+        Thread.sleep(200);
         capture(screenshot);
         runOnMainSync(allow::performClick);
         long end = android.os.SystemClock.elapsedRealtime() + 12000;
         while (!activity.isFinishing() && android.os.SystemClock.elapsedRealtime() < end) Thread.sleep(100);
         if (!activity.isFinishing()) throw new AssertionError("Approval did not finish");
+    }
+
+    private void clickLabel(String label) throws Exception {
+        View found = waitFor(label);
+        java.util.concurrent.atomic.AtomicBoolean clicked = new java.util.concurrent.atomic.AtomicBoolean();
+        runOnMainSync(() -> {
+            View target = found;
+            while (!target.isClickable() && target.getParent() instanceof View) target = (View)target.getParent();
+            if (target.isEnabled() && target.isClickable()) {
+                target.performClick();
+                clicked.set(true);
+            }
+        });
+        if (!clicked.get()) throw new AssertionError("Unavailable control: " + label);
+    }
+
+    private void ownerPanel(String step) throws Exception {
+        activity = startActivitySync(new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        waitFor("记忆类别");
+        if (step.equals("audit")) {
+            clickLabel("活动记录");
+            waitFor("Agent B · 查询记忆");
+            capture("audit.png");
+            return;
+        }
+        clickLabel("出行偏好");
+        boolean clean = step.equals("clean");
+        for (String agent : new String[]{"Agent A", "Agent B"}) {
+            for (String op : new String[]{"读取", "写入"}) {
+                String label = agent + " " + op + " 出行偏好";
+                android.widget.Switch control = (android.widget.Switch)waitFor(label);
+                boolean selected = !clean && ((agent.equals("Agent A") && op.equals("写入")) ||
+                    (agent.equals("Agent B") && op.equals("读取")));
+                if (!control.isEnabled() || control.isChecked() != selected) throw new AssertionError("Wrong state: " + label);
+            }
+        }
+        if (step.equals("revoke")) {
+            clickLabel("Agent B 读取 出行偏好");
+            waitFor("已关闭 Agent B 读取「出行偏好」");
+            android.widget.Switch read = (android.widget.Switch)waitFor("Agent B 读取 出行偏好");
+            if (read.isChecked() || !read.isEnabled()) throw new AssertionError("Revoke did not persist");
+        }
+        capture(step + ".png");
     }
 
     private void directConsent(JSONObject data, boolean unplugged) throws Exception {
@@ -116,6 +162,12 @@ public final class AccountSmoke extends Instrumentation {
     @Override public void onStart() {
         Bundle report = new Bundle();
         try {
+            if ("revoke".equals(phase) || "audit".equals(phase) || "grants".equals(phase) || "clean".equals(phase)) {
+                ownerPanel(phase);
+                report.putString("result", "PASS panel " + phase);
+                finish(Activity.RESULT_OK, report);
+                return;
+            }
             File fixture = new File(getTargetContext().getCacheDir(), "account-smoke.json");
             JSONObject data = new JSONObject(new String(Files.readAllBytes(fixture.toPath()), java.nio.charset.StandardCharsets.UTF_8));
             Files.delete(fixture.toPath());

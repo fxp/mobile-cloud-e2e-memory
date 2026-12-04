@@ -10,7 +10,7 @@
 
 ## Cloudflare 共享记忆服务
 
-在[线上授权中心](https://memorykit.xiaopingfeng.com/memorykit/)按类别管理 Agent 读写权限。Cloudflare 保存密文信封，出行偏好由 A 加密、B 在获准的新会话中解密。[接入、密钥分发、部署与公网验收](docs/CLOUDFLARE.md)
+在[线上授权中心](https://memorykit.xiaopingfeng.com/memorykit/)按类别管理 Agent 读写权限。MemoryKit 存储服务保存密文信封。云端 A 加密写入，云端 B 在获准的新会话中召回、解密。手机撤销后新旧会话都会在下一次访问时被拒绝。[接入、密钥分发、部署与公网验收](docs/CLOUDFLARE.md)
 
 ## MemoryKit 用户授权 App
 

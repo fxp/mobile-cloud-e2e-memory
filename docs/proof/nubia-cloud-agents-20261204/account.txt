@@ -1,0 +1,4 @@
+2026-12-04T08:36:31+00:00
+P0110 | Android 16 | https://memorykit.xiaopingfeng.com | native account form and owner session
+Cold start in the original B request: wrong password rejected, correct account login displayed scoped consent, agent received denial
+Second process after force-stop: consent displayed without credentials, agent received denial

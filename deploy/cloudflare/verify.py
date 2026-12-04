@@ -24,7 +24,20 @@ class NoRedirect(request.HTTPRedirectHandler):
         return None
 
 
-def device_decisions(opts, url, api, owner, a, b, out, report):
+def native_panel(serial, phase, destination):
+    dev = ["adb", "-s", serial]
+    pkg = "com.fxp.memorykit"
+    result = subprocess.check_output([*dev, "shell", "am", "instrument", "-w", "-e", "phase", phase,
+                                      pkg + ".test/com.fxp.memorykit.AccountSmoke"], text=True, timeout=70)
+    if "result=PASS panel " + phase not in result:
+        raise RuntimeError("Phone panel did not confirm " + phase + ": " + result[:250])
+    capture = subprocess.check_output([*dev, "exec-out", "run-as", pkg, "cat", "cache/" + phase + ".png"])
+    if not capture.startswith(b"\x89PNG"):
+        raise RuntimeError("Missing owner panel screenshot")
+    destination.write_bytes(capture)
+
+
+def device_decisions(opts, url, api, owner, a, b, out, report, cloud=None):
     pkg = "com.fxp.memorykit"
     dev = ["adb", "-s", opts.serial]
 
@@ -43,8 +56,11 @@ def device_decisions(opts, url, api, owner, a, b, out, report):
     requests = []
     try:
         for token, operations in [(a, ["write"]), (b, ["read", "write"])]:
-            issued = api("/v1/mk/requests", 201, token, "POST",
-                         {"type": TYPE, "purpose": "根据出行偏好规划行程", "operations": operations})
+            body = {"purpose": "根据出行偏好规划行程", "operations": operations}
+            if cloud:
+                issued = cloud.call("agent-a" if token == a else "agent-b", "/authorize", body, 201)
+            else:
+                issued = api("/v1/mk/requests", 201, token, "POST", {"type": TYPE, **body})
             requests.append(issued["id"])
         data = {"origin": url, "writer": requests[0], "reader": requests[1]}
         adb("shell", "run-as", pkg, "rm", "-f", "cache/unplug-armed")
@@ -105,7 +121,9 @@ def main():
     parser.add_argument("--url", required=True)
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--containers", action="store_true", help="Run A and B in separate disposable Linux containers")
+    runtimes = parser.add_mutually_exclusive_group()
+    runtimes.add_argument("--deployed-agents", action="store_true", help="Use the deployed A/B Workers for consent requests, writes and plans")
+    runtimes.add_argument("--containers", action="store_true", help="Run A and B in separate disposable Linux containers")
     consent = parser.add_mutually_exclusive_group()
     consent.add_argument("--manual-consent", action="store_true", help="Wait for the owner to use the deployed web app")
     consent.add_argument("--serial", help="Use this Android phone for owner grant and revoke")
@@ -115,6 +133,8 @@ def main():
     parser.add_argument("--reuse-device-login", action="store_true",
                         help="Continue cross-app testing after android/test-account.py verified native login on this phone")
     opts = parser.parse_args()
+    if opts.deployed_agents and not (opts.agent_consent or opts.device_decisions == "direct"):
+        parser.error("--deployed-agents requires --agent-consent or --device-decisions direct for the on-device approval and revocation flow")
     if opts.reuse_device_login and not opts.agent_consent:
         parser.error("--reuse-device-login requires --agent-consent")
     if opts.device_decisions and (not opts.serial or opts.agent_consent):
@@ -190,6 +210,10 @@ def main():
     report(datetime.now(timezone.utc).isoformat(timespec="seconds") + " | " + url + " | live Cloudflare Worker + Durable Object")
     if opts.containers:
         report("Agent runtime: separate disposable Linux containers; each mounted only its own credentials and content key")
+    cloud = None
+    if opts.deployed_agents:
+        from deployed_agents import DeployedAgents
+        cloud = DeployedAgents(opts.profile, opener, report)
     phone = None
     record = None
     touched = False
@@ -201,6 +225,8 @@ def main():
         directory = api("/v1/mk/agents", 200, owner)["agents"]
         if any(g["type"] == TYPE for item in directory for g in item["grants"]):
             raise RuntimeError("Travel grants already exist; run this acceptance on a dedicated profile")
+        if cloud:
+            cloud.preflight()
         assert len(api("/v1/mk/types", 200, owner)["types"]) == 9
         api("/v1/mk/agents", 403, a)
         api(MEM, 403, a, "POST", {"type": TYPE})
@@ -241,14 +267,22 @@ def main():
                 phone.tap("出行偏好")
         touched = True
         if opts.device_decisions:
-            b_request = device_decisions(opts, url, api, owner, a, b, out, report)
+            b_request = device_decisions(opts, url, api, owner, a, b, out, report, cloud)
+            if cloud:
+                native_panel(opts.serial, "grants", out / "cloudflare-memorykit-grant.png")
         elif opts.agent_consent:
             demo = "com.fxp.memorykit.demo"
             caller = device.Phone(opts.serial, demo)
             requests = "/v1/mk/requests"
 
+            def issue(token, ops, purpose):
+                body = {"operations": ops, "purpose": purpose}
+                if cloud:
+                    return cloud.call("agent-a" if token == a else "agent-b", "/authorize", body, 201)
+                return api(requests, 201, token, "POST", {"type": TYPE, **body})
+
             def ask(token, name, ops, allowed, screenshot=None):
-                issued = api(requests, 201, token, "POST", {"type": TYPE, "purpose": "根据出行偏好规划行程", "operations": ops})
+                issued = issue(token, ops, "根据出行偏好规划行程")
                 path = requests + "/" + issued["id"]
                 api(path, 404, a if token == b else b)
                 api(path + "/decision", 403, token, "POST", {"approved": ops})
@@ -285,7 +319,7 @@ def main():
                 assert state["status"] == ("approved" if allowed else "denied") and state["approved"] == allowed
                 return path
 
-            open_request = api(requests, 201, b, "POST", {"type": TYPE, "operations": ["read"], "purpose": "查看出行偏好"})
+            open_request = issue(b, ["read"], "查看出行偏好")
             phone.adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
                       "-d", open_request["launchUri"], "-p", device.PKG)
             if not opts.reuse_device_login:
@@ -327,15 +361,20 @@ def main():
             grant("agent-b", "read", True)
         report(("Android owner UI via HTTPS" if phone or opts.device_decisions else "Owner web app" if opts.manual_consent else "Owner HTTPS API") + ": A write only, B read only")
         marker = "synthetic-travel-" + uuid.uuid4().hex
-        record = agent("agent-a", "remember", marker)
-        result = agent("agent-b", "plan", "synthetic-task")
-        assert marker in result
-        report("Separate Agent A and fresh Agent B processes: write accepted, B automatically recalled and decrypted the exact synthetic value")
+        if cloud:
+            record = cloud.remember(marker)
+            cloud.recall("synthetic-task", marker)
+            report("Cloud A encrypted and wrote (201); fresh cloud B received only a task, recalled and decrypted the exact synthetic preference (200)")
+        else:
+            record = agent("agent-a", "remember", marker)
+            result = agent("agent-b", "plan", "synthetic-task")
+            assert marker in result
+            report("Separate Agent A and fresh Agent B processes: write accepted, B automatically recalled and decrypted the exact synthetic value")
         path = MEM + "/" + record
         raw = api(path, 200, b)
         assert "content" not in raw and marker not in json.dumps(raw)
         assert set(raw["envelope"]) == {"v", "alg", "wrappedKey", "iv", "tag", "data"}
-        report("Authorized cloud GET returned encrypted envelope only; local plaintext matched; ciphertext SHA-256 " +
+        report("Authorized cloud GET returned encrypted envelope only; Agent plaintext matched; ciphertext SHA-256 " +
                hashlib.sha256(raw["envelope"]["data"].encode()).hexdigest())
         api(path, 403, a)
         api(MEM, 403, b, "POST", {"type": TYPE, "envelope": raw["envelope"], "id": record})
@@ -343,24 +382,39 @@ def main():
         report("A read 403, B write 403, B read of another type 403")
         if phone:
             phone.switch("Agent B 读取 出行偏好", True)
-            phone.screenshot(out / "cloudflare-memorykit-revoke.png")
+        elif cloud:
+            native_panel(opts.serial, "revoke", out / "cloudflare-memorykit-revoke.png")
         elif opts.manual_consent:
             print("WAIT: revoke B read in the web app", flush=True)
             wait_for_owner(False)
         else:
             grant("agent-b", "read", False)
+        if cloud:
+            confirmed = time.monotonic()
+            for resumed in (True, False):
+                denied = cloud.call("agent-b", "/plan", {"task": "synthetic-task"}, 403, resume=resumed)
+                assert denied == {"code": "MK_READ_NOT_AUTHORIZED"}
+                elapsed = round((time.monotonic() - confirmed) * 1000)
+                mode = "existing" if resumed else "fresh"
+                report(f"Cloud B {mode} session: first plan after phone UI confirmed revoke returned 403 at +{elapsed} ms; no preference returned")
+        if phone:
+            phone.screenshot(out / "cloudflare-memorykit-revoke.png")
         if opts.agent_consent or opts.device_decisions:
             api(b_request + "/decision", 409, owner, "POST", {"approved": ["read"]})
             report("Replay of the original approval after revocation: 409")
         for token in [b, login("agent-b")]:
             assert api(path, 403, token)["code"] == "MK_READ_NOT_AUTHORIZED"
             api(MEM + "?type=" + TYPE, 403, token)
-        assert "默认行程" in agent("agent-b", "plan", "synthetic-task")
-        report("After revoke: old and fresh B sessions both denied on list and detail (403); new planning process used default")
+        report("After revoke: existing and fresh MemoryKit B credentials both denied on list and detail (403)")
+        if not cloud:
+            assert "默认行程" in agent("agent-b", "plan", "synthetic-task")
+            report("New planning process used default")
         audit = api("/v1/mk/audit?limit=40", 200, owner)["items"]
         assert any(e["action"] == "write" and e["result"] == "OK" for e in audit)
         assert any(e["action"] == "read" and e["result"] == "DENIED" for e in audit)
         assert marker not in json.dumps(audit)
+        if cloud and opts.device_decisions == "direct":
+            native_panel(opts.serial, "audit", out / "cloudflare-memorykit-audit.png")
         if phone:
             phone.tap("‹  返回记忆类别")
             phone.tap("活动记录")
@@ -384,8 +438,15 @@ def main():
                 else:
                     report("Cleanup verified: no remaining travel grants")
         finally:
-            for token in tokens:
-                api("/v1/auth/logout", 200, token, "POST", {})
+            try:
+                if cloud:
+                    cloud.close()
+            finally:
+                for token in tokens:
+                    api("/v1/auth/logout", 200, token, "POST", {})
+    if cloud and opts.device_decisions == "direct":
+        native_panel(opts.serial, "clean", out / "clean.png")
+        report("Phone remained signed in; all four A/B travel switches verified off on the native panel")
     api("/v1/mk/types", 401, owner)
     report("Logged-out owner session: 401")
 
