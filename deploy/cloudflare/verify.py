@@ -112,7 +112,11 @@ def main():
     parser.add_argument("--agent-consent", action="store_true", help="Use the independent Agent app to launch the installed Kit")
     parser.add_argument("--device-decisions", choices=["direct", "unplugged"],
                         help="Test the native consent UI on a signed-in phone with the test APK installed")
+    parser.add_argument("--reuse-device-login", action="store_true",
+                        help="Continue cross-app testing after android/test-account.py verified native login on this phone")
     opts = parser.parse_args()
+    if opts.reuse_device_login and not opts.agent_consent:
+        parser.error("--reuse-device-login requires --agent-consent")
     if opts.device_decisions and (not opts.serial or opts.agent_consent):
         parser.error("--device-decisions needs --serial and is separate from --agent-consent")
     if opts.agent_consent and not opts.serial:
@@ -224,10 +228,13 @@ def main():
             phone = device.Phone(opts.serial)
             phone.adb("shell", "am", "force-stop", device.PKG)
             phone.adb("shell", "am", "start", "-W", "-n", device.PKG + "/.MainActivity")
-            if any(n.get("text") == "更多" for n in phone.nodes()):
-                phone.tap("更多")
-                phone.tap("退出登录")
-            phone.wait("登录", cls="android.widget.Button")
+            if opts.reuse_device_login:
+                phone.wait("记忆类别")
+            else:
+                if any(n.get("text") == "更多" for n in phone.nodes()):
+                    phone.tap("更多")
+                    phone.tap("退出登录")
+                phone.wait("登录", cls="android.widget.Button")
             if not opts.agent_consent:
                 phone.account_login(opts.profile / "owner-login.json", url)
                 phone.wait("记忆类别")
@@ -247,6 +254,11 @@ def main():
                 api(path + "/decision", 403, token, "POST", {"approved": ops})
                 caller.adb("shell", "am", "start", "-S", "-W", "-n", demo + "/.TripActivity", "--es", "request_id", issued["id"])
                 caller.tap("打开 MemoryKit 授权")
+                # Some nubia builds ask before opening a second app. Choose the one-time option.
+                guard = device.Phone(opts.serial, "com.android.permissioncontroller")
+                guard_nodes = guard.nodes()
+                if any(n.get("text") == '"出行助手" wants to open "MemoryKit"' for n in guard_nodes):
+                    guard.tap("Allow only once")
                 phone.wait(name)
                 assert phone.wait("允许所选权限").get("enabled") == "false"
                 for op, label in [("read", "读取出行偏好"), ("write", "写入出行偏好")]:
@@ -259,7 +271,7 @@ def main():
                 phone.tap("允许所选权限" if allowed else "拒绝申请", enabled=True)
                 expected = "已返回出行助手 · 用户已" + ("批准" if allowed else "拒绝")
                 caller.wait(expected)
-                if screenshot:
+                if screenshot == "agent-consent-prompt.png":
                     import io
                     from PIL import Image
                     import re
@@ -276,11 +288,15 @@ def main():
             open_request = api(requests, 201, b, "POST", {"type": TYPE, "operations": ["read"], "purpose": "查看出行偏好"})
             phone.adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
                       "-d", open_request["launchUri"], "-p", device.PKG)
-            phone.wait("登录后继续授权")
-            phone.account_login(opts.profile / "owner-login.json", url, check_wrong=True)
+            if not opts.reuse_device_login:
+                phone.wait("登录后继续授权")
+                phone.account_login(opts.profile / "owner-login.json", url, check_wrong=True)
             phone.wait("Agent B · agent-b")
             phone.screenshot(out / "account-login-consent.png")
-            report("Android login: only username and password; incorrect password rejected; valid login resumed the initiating Agent B request")
+            if opts.reuse_device_login:
+                report("Cloud Agent request opened natively with the phone session from the account test")
+            else:
+                report("Android login: only username and password; incorrect password rejected; valid login resumed the initiating Agent B request")
             phone.adb("shell", "input", "keyevent", "KEYCODE_BACK")
             pending = requests + "/" + open_request["id"]
             assert api(pending, 200, b)["status"] == "pending"
@@ -290,7 +306,7 @@ def main():
             ask(b, "Agent B · agent-b", ["read"], [])
             api(MEM + "?type=" + TYPE, 403, b)
             report("Agent B launched Android Kit; owner declined; result returned to caller, server recorded denial, list still 403")
-            ask(a, "Agent A · agent-a", ["write"], ["write"])
+            ask(a, "Agent A · agent-a", ["write"], ["write"], "agent-a-write.png")
             phone.adb("shell", "am", "force-stop", device.PKG)
             b_request = ask(b, "Agent B · agent-b", ["read", "write"], ["read"], "agent-consent-prompt.png")
             report("After Android process restart, a new Agent request opened straight at consent using the saved session")
@@ -298,6 +314,7 @@ def main():
             phone.adb("shell", "am", "start", "-W", "-n", device.PKG + "/.MainActivity")
             phone.tap("出行偏好")
             phone.wait("Agent B 读取 出行偏好", attr="content-desc", checked=True)
+            phone.screenshot(out / "cloudflare-memorykit-grant.png")
         elif phone:
             phone.switch("Agent A 写入 出行偏好", False)
             phone.switch("Agent B 读取 出行偏好", False)
