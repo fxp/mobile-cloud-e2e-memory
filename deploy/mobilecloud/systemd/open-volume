@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+image=/var/lib/memorykit-media/vault.luks
+mapper=memorykit-vault-data
+directory=/srv/memorykit/vault
+if ! test -b "/dev/mapper/$mapper"; then
+  /usr/sbin/cryptsetup open --key-file /etc/memorykit/volume-unlock.key "$image" "$mapper"
+fi
+uuid=$(/usr/sbin/cryptsetup luksUUID "$image" | tr -d '-')
+test "$(/usr/sbin/dmsetup info -c --noheadings -o uuid "/dev/mapper/$mapper" | tr -d ' ')" = "CRYPT-LUKS2-$uuid-$mapper"
+if ! mountpoint -q "$directory"; then
+  mount -o nodev,nosuid,noexec "/dev/mapper/$mapper" "$directory"
+fi
+test "$(findmnt -nro MAJ:MIN --mountpoint "$directory")" = "$(lsblk -dn -o MAJ:MIN "/dev/mapper/$mapper" | tr -d ' ')"

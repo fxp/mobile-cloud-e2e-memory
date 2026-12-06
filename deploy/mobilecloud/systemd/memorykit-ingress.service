@@ -1,0 +1,20 @@
+[Unit]
+Description=MemoryKit HTTPS tunnel to the mobile cloud vault
+Wants=network-online.target memorykit-vault.service
+After=network-online.target memorykit-vault.service
+
+[Service]
+DynamicUser=yes
+User=memorykit-ingress
+LoadCredential=tunnel.json:/etc/memorykit/ingress-tunnel.json
+ExecStart=/opt/memorykit/runtime/cloudflared-2026.11.1 --no-autoupdate tunnel --config /etc/memorykit-ingress/config.yml run
+Restart=always
+RestartSec=5s
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

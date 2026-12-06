@@ -6,7 +6,7 @@ from urllib import error, request
 
 
 class DeployedAgents:
-    def __init__(self, profile, opener, report):
+    def __init__(self, profile, opener, report, configs=Path(__file__).with_name("agents")):
         self.opener = opener
         self.keys = {}
         self.hosts = {}
@@ -15,7 +15,7 @@ class DeployedAgents:
         self.report = report
         for role in ("agent-a", "agent-b"):
             self.keys[role] = (profile / role / "invoke.key").read_text().strip()
-            config = json.loads(Path(__file__).with_name("agents").joinpath(role + ".jsonc").read_text())
+            config = json.loads(configs.joinpath(role + ".jsonc").read_text())
             self.hosts[role] = "https://" + config["routes"][0]["pattern"]
 
     def call(self, role, path, body, expected, *, resume=False, credential=None):

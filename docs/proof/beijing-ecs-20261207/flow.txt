@@ -1,0 +1,17 @@
+2026-12-06T16:40:07+00:00 | https://memorykit-ecs.xiaopingfeng.com | standalone / sqlite
+agent-a: https://memorykit-ecs-agent-a.xiaopingfeng.com | deployed Worker [version redacted] | other caller key rejected (401)
+agent-b: https://memorykit-ecs-agent-b.xiaopingfeng.com | deployed Worker [version redacted] | other caller key rejected (401)
+Cloud A write and fresh cloud B plan both denied before phone grants (403)
+Default deny: A write 403, B typed list 403, agent access to owner directory 403
+P0110 native consent over public HTTPS: both requests approved, A write only, B read only; zero reverse forwards
+Android owner UI via HTTPS: A write only, B read only
+Cloud A encrypted and wrote (201); fresh cloud B received only a task, recalled and decrypted the exact synthetic preference (200)
+Authorized cloud GET returned encrypted envelope only; Agent plaintext matched; ciphertext SHA-256 055c13920a00d55cdfc78b2fa8121bf15d2a516ff6798f05070ef366b9ee6b11
+A read 403, B write 403, B read of another type 403
+Cloud B existing session: first plan after phone UI confirmed revoke returned 403 at +1410 ms; no preference returned
+Cloud B fresh session: first plan after phone UI confirmed revoke returned 403 at +4955 ms; no preference returned
+Replay of the original approval after revocation: 409
+After revoke: existing and fresh MemoryKit B credentials both denied on list and detail (403)
+Cleanup verified: synthetic memory deleted, both travel grants removed
+Phone remained signed in; all four A/B travel switches verified off on the native panel
+Logged-out owner session: 401

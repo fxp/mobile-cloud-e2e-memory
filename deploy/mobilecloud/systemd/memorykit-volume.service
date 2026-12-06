@@ -1,0 +1,11 @@
+[Unit]
+Description=Open the dedicated MemoryKit LUKS2 data volume
+After=local-fs.target
+Before=memorykit-vault.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/memorykit/open-volume
+ExecStop=/usr/bin/umount /srv/memorykit/vault
+ExecStop=/usr/sbin/cryptsetup close memorykit-vault-data
