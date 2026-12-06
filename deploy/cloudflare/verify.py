@@ -27,6 +27,9 @@ class NoRedirect(request.HTTPRedirectHandler):
 def native_panel(serial, phase, destination):
     dev = ["adb", "-s", serial]
     pkg = "com.fxp.memorykit"
+    if phase == "clean":
+        # Check the retained owner session and final permissions from a fresh home screen.
+        subprocess.run([*dev, "shell", "am", "force-stop", pkg], check=True, timeout=15)
     result = subprocess.check_output([*dev, "shell", "am", "instrument", "-w", "-e", "phase", phase,
                                       pkg + ".test/com.fxp.memorykit.AccountSmoke"], text=True, timeout=70)
     if "result=PASS panel " + phase not in result:
@@ -133,6 +136,8 @@ def main():
                         help="Test the native consent UI on a signed-in phone with the test APK installed")
     parser.add_argument("--reuse-device-login", action="store_true",
                         help="Continue cross-app testing after android/test-account.py verified native login on this phone")
+    parser.add_argument("--agent-config-dir", type=Path, default=Path(__file__).with_name("agents"),
+                        help="Read deployed A/B hostnames from this Wrangler config directory")
     opts = parser.parse_args()
     if opts.deployed_agents and not (opts.agent_consent or opts.device_decisions == "direct"):
         parser.error("--deployed-agents requires --agent-consent or --device-decisions direct for the on-device approval and revocation flow")
@@ -215,7 +220,7 @@ def main():
     cloud = None
     if opts.deployed_agents:
         from deployed_agents import DeployedAgents
-        cloud = DeployedAgents(opts.profile, opener, report)
+        cloud = DeployedAgents(opts.profile, opener, report, opts.agent_config_dir)
     phone = None
     record = None
     touched = False

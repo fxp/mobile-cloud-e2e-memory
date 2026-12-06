@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+umask 077
+image=/var/lib/memorykit-media/vault.luks
+key=/etc/memorykit/volume-unlock.key
+mapping=memorykit-vault-data
+install -d -o root -g root -m 0700 /var/lib/memorykit-media /etc/memorykit
+exec 9>/var/lib/memorykit-media/provision.lock
+flock -n -x 9
+test ! -e "$image"
+test ! -e "$key"
+test ! -e "/dev/mapper/$mapping"
+if ! id -u memorykit >/dev/null 2>&1; then
+  useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin memorykit
+fi
+install -d -o root -g root -m 0755 /srv/memorykit
+install -d -o root -g root -m 0700 /srv/memorykit/vault
+test -z "$(ls -A /srv/memorykit/vault)"
+dd if=/dev/urandom of="$key" bs=32 count=1 status=none
+chmod 0400 "$key"
+fallocate -l 512M "$image"
+cryptsetup luksFormat --batch-mode --type luks2 --pbkdf argon2id --pbkdf-memory 131072 --iter-time 1200 --key-file "$key" "$image"
+cryptsetup open --key-file "$key" "$image" "$mapping"
+mkfs.ext4 -q -m 1 -L memorykit-data "/dev/mapper/$mapping"
+mount -o nodev,nosuid,noexec "/dev/mapper/$mapping" /srv/memorykit/vault
+chown memorykit:memorykit /srv/memorykit/vault
+chmod 0700 /srv/memorykit/vault
+cryptsetup isLuks --type luks2 "$image"
+mountpoint -q /srv/memorykit/vault
+echo 'Dedicated LUKS2 volume created and mounted'

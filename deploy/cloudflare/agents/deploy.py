@@ -13,6 +13,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("agent", choices=["agent-a", "agent-b"])
 parser.add_argument("--profile", required=True, type=Path)
 parser.add_argument("--memorykit-origin", help="Use this standalone HTTPS vault instead of the service binding")
+parser.add_argument("--config-dir", type=Path, default=Path(__file__).parent,
+                    help="Directory containing role-specific Wrangler configs")
 args = parser.parse_args()
 origin_args = []
 if args.memorykit_origin:
@@ -38,7 +40,9 @@ if not invoke.exists():
 key = invoke.read_text().strip()
 if len(key) != 43 or not pair:
     raise ValueError("Invalid credentials in the Agent profile")
-config = Path(__file__).with_name(args.agent + ".jsonc")
+config = args.config_dir / (args.agent + ".jsonc")
+if json.loads(config.read_text())["vars"]["AGENT_ID"] != args.agent:
+    parser.error("Worker config role does not match the selected profile")
 with tempfile.TemporaryDirectory() as tmp:
     upload = Path(tmp) / "secrets.json"
     upload.write_text(json.dumps({"INVOKE_KEY": key, "PAIRING_KEY": pair, "CONTENT_KEY": pem}))

@@ -22,3 +22,4 @@ __pycache__/
 **/owner.key
 **/verifiers.json
 **/vault.sqlite*
+deploy/mobilecloud/ingress/wrangler.local.json
