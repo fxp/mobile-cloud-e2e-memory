@@ -1,0 +1,64 @@
+import http from 'node:http';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import agent from '../../cloudflare/agents/worker.mjs';
+
+const role = process.env.AGENT_ID;
+const ports = { 'agent-a': 18791, 'agent-b': 18792 };
+if (!Object.hasOwn(ports, role)) throw new Error('Expected agent-a or agent-b');
+const credential = name => readFileSync(path.join(process.env.CREDENTIALS_DIRECTORY, name), 'utf8').trim();
+const revision = createHash('sha256').update(role);
+for (const file of ['./service.mjs', '../../cloudflare/agents/worker.mjs', '../../../lib/cloud-envelope.js']) {
+  revision.update(readFileSync(new URL(file, import.meta.url)));
+}
+
+const vaultOrigin = 'http://127.0.0.1:18789';
+const env = {
+  AGENT_ID: role, VERSION: { id: revision.digest('hex').slice(0, 16) },
+  PAIRING_KEY: credential('pairing.key'), INVOKE_KEY: credential('invoke.key'),
+  CONTENT_KEY: credential('content.pem'),
+  MEMORYKIT: {
+    fetch(url, init) {
+      const { pathname, search } = new URL(url);
+      return fetch(vaultOrigin + pathname + search, { ...init, signal: AbortSignal.timeout(15000) });
+    },
+  },
+};
+
+// Only fixed operation names, response status and session mode may enter the journal.
+const operations = new Set(['/authorize', '/remember', '/plan', '/session/close']);
+const maxBodyBytes = 512 * 1024;
+const server = http.createServer(async (input, output) => {
+  const operation = operations.has(input.url) ? input.url : 'unknown';
+  try {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of input) {
+      size += chunk.length;
+      if (size > maxBodyBytes) {
+        output.writeHead(413, { 'Cache-Control': 'no-store', Connection: 'close' }).end();
+        return;
+      }
+      chunks.push(chunk);
+    }
+    const headers = new Headers();
+    for (const name of ['authorization', 'content-type', 'x-agent-session']) {
+      if (typeof input.headers[name] === 'string') headers.set(name, input.headers[name]);
+    }
+    const req = new Request('http://agent.internal' + (operation === 'unknown' ? '/unknown' : operation), {
+      method: input.method, headers, body: size ? Buffer.concat(chunks) : undefined,
+    });
+    const result = await agent.fetch(req, env);
+    output.writeHead(result.status, { ...Object.fromEntries(result.headers), 'X-MemoryKit-Runtime': 'ecs-systemd' });
+    output.end(Buffer.from(await result.arrayBuffer()));
+    console.log(role, operation, result.status, result.headers.get('X-Agent-Session-Mode') || '-');
+  } catch {
+    if (!output.headersSent) output.writeHead(502, { 'Cache-Control': 'no-store' });
+    output.end();
+  }
+});
+server.headersTimeout = 10000;
+server.requestTimeout = 30000;
+server.listen(ports[role], '127.0.0.1');
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());

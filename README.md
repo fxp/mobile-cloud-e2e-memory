@@ -10,7 +10,7 @@
 
 ## Cloudflare 共享记忆服务
 
-移动云可以独立运行同一套 MemoryKit 授权 API、网页和密文存储。部署包采用 Node.js 24、SQLite 持久卷和 HTTPS 入口，每个实例服务一位所有者。北京 ECS 已运行独立服务，努比亚通过公网授权云 Agent。见[移动云授权中心](https://memorykit-ecs.xiaopingfeng.com/memorykit/)、[安装手册](deploy/mobilecloud/README.md)和[北京真机验收记录](docs/proof/beijing-ecs-20261207/README.md)。
+移动云可以独立运行同一套 MemoryKit 授权 API、网页和密文存储。部署包采用 Node.js 24、SQLite 持久卷和 HTTPS 入口，每个实例服务一位所有者。北京 ECS 运行独立 Vault 和 Agent A、B，努比亚通过公网逐项授权。见[移动云授权中心](https://memorykit-ecs.xiaopingfeng.com/memorykit/)、[安装手册](deploy/mobilecloud/README.md)和[北京真机验收记录](docs/proof/beijing-ecs-agents-20261207/README.md)。
 
 在[线上授权中心](https://memorykit.xiaopingfeng.com/memorykit/)按类别管理 Agent 读写权限。MemoryKit 存储服务保存密文信封。云端 A 加密写入，云端 B 在获准的新会话中召回、解密。手机撤销后新旧会话都会在下一次访问时被拒绝。[接入、密钥分发、部署与公网验收](docs/CLOUDFLARE.md)
 

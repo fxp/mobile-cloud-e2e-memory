@@ -1,0 +1,32 @@
+[Unit]
+Description=MemoryKit travel agent %i
+After=network.target memorykit-vault.service
+Wants=memorykit-vault.service
+
+[Service]
+User=memorykit-%i
+Group=memorykit-%i
+Environment=AGENT_ID=%i
+LoadCredential=pairing.key:/etc/memorykit-agents/%i/pairing.key
+LoadCredential=invoke.key:/etc/memorykit-agents/%i/invoke.key
+LoadCredential=content.pem:/etc/memorykit-agents/%i/content.pem
+ExecStart=/opt/memorykit/runtime/node-24.22.3 /opt/memorykit-agents/current/deploy/mobilecloud/agents/service.mjs
+Restart=on-failure
+RestartSec=2s
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+InaccessiblePaths=-/srv/memorykit/vault -/etc/memorykit -/var/lib/memorykit-media -/etc/memorykit-agents
+
+[Install]
+WantedBy=multi-user.target

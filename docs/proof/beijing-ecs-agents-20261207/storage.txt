@@ -1,0 +1,9 @@
+Public HTTPS
+Stored ciphertext SHA-256 6b3942eca88e999931ff859a6036fefaa4079beb02ccf2f2e2e15cebfad3d593
+Live sqlite/WAL: test ciphertext present, synthetic plaintext prefix and private PEM header absent
+API and SQLite ciphertext digests match.
+
+Private SSH
+Stored ciphertext SHA-256 fd7bf37548c5a15f6fea050058d351c5a4c00aa7b8bbd3ecc6ecca568a829743
+Live sqlite/WAL: test ciphertext present, synthetic plaintext prefix and private PEM header absent
+API and SQLite ciphertext digests match.

@@ -55,3 +55,27 @@ test('deployed travel agents isolate callers, retain only encrypted reader sessi
   assert.equal((await call(b, '/session/close', {}, session)).status, 200);
   assert.equal(sessions.size, 0);
 });
+
+test('ECS ingress forwards session handles to its bound Agent and preserves the origin receipt', async () => {
+  const { default: ingress } = await import('../deploy/mobilecloud/agents/ingress.mjs');
+  const input = new Request('https://public.example/plan', {
+    method: 'POST', body: '{}', headers: {
+      'Content-Type': 'application/json', Authorization: 'Bearer caller', 'X-Agent-Session': 'reader-session',
+      'X-MemoryKit-Runtime': 'client-value', Cookie: 'client-cookie',
+    },
+  });
+  const ECS_AGENT = { async fetch(url, init) {
+    assert.equal(url, 'http://agent.internal/plan');
+    assert.equal(init.headers.get('authorization'), 'Bearer caller');
+    assert.equal(init.headers.get('x-agent-session'), 'reader-session');
+    assert.equal(init.headers.has('x-memorykit-runtime'), false);
+    assert.equal(init.headers.has('cookie'), false);
+    assert.equal(await new Response(init.body).text(), '{}');
+    return Response.json({ code: 'MK_READ_NOT_AUTHORIZED' }, {
+      status: 403, headers: { 'X-MemoryKit-Runtime': 'ecs-systemd' },
+    });
+  } };
+  const result = await ingress.fetch(input, { ECS_AGENT });
+  assert.equal(result.status, 403);
+  assert.equal(result.headers.get('x-memorykit-runtime'), 'ecs-systemd');
+});

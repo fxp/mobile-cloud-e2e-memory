@@ -1,5 +1,7 @@
 # 北京移动云 ECS 的 MemoryKit 验收
 
+此页保留首次部署的验收记录，当时 A、B 运行在 Cloudflare。两名 Agent 已迁至同一台北京 ECS。当前拓扑、私钥边界和两条调用路径的验证见[移动云 Agent 真机验收](../beijing-ecs-agents-20261207/README.md)。
+
 2026 年 12 月 7 日，北京时间。努比亚 P0110 使用内置 HTTPS 地址，在原生 MemoryKit 中批准 A 只写、B 只读。A、B 是两个独立部署的 Cloudflare Worker。记忆正文由 A 加密，在北京 ECS 上持久化，B 在新会话自行召回并解密。手机确认撤销后 B 的下一次访问得到 403。
 
 [打开授权中心](https://memorykit-ecs.xiaopingfeng.com/memorykit/) · [查看在线健康状态](https://memorykit-ecs.xiaopingfeng.com/health) · [安装、更新及备份](../../../deploy/mobilecloud/systemd/README.md)

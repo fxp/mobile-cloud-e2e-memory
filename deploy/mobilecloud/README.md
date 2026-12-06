@@ -2,7 +2,7 @@
 
 一个实例服务一位所有者，为 Android 授权中心、网页和远程 Agent 提供相同的 API。容器只保存身份校验材料、授权、审计元数据和记忆信封。数据目录独立于容器，重启后沿用同一用户身份和授权状态。
 
-北京 ECS 已部署同一服务，使用独立 systemd 进程、LUKS2 数据卷和公网 HTTPS。见[现场安装与运维](systemd/README.md)及[努比亚和云 Agent 验收](../../docs/proof/beijing-ecs-20261207/README.md)。
+北京 ECS 已部署 Vault 和 Agent A、B，三者各用独立系统用户。Vault 使用 LUKS2 数据卷，手机通过公网 HTTPS 授权。见[现场安装与运维](systemd/README.md)及[努比亚和云 Agent 验收](../../docs/proof/beijing-ecs-agents-20261207/README.md)。
 
 ## 谁能看到什么
 
@@ -27,10 +27,10 @@ node deploy/cloudflare/init-profile.cjs "$PROFILE"
 
 | 文件 | 分发到 |
 |---|---|
-| `worker-secrets.json` | 只将这一个文件放上 MemoryKit 主机，目标为 `/etc/memorykit/verifiers.json`。文件含配对凭据的 SHA-256 摘要和用户名、盐、PBKDF2 密码校验值。 |
+| `worker-secrets.json` | 只将这一个文件分配给 Vault 进程，目标为 `/etc/memorykit/verifiers.json`。文件含配对凭据的 SHA-256 摘要和用户名、盐、PBKDF2 密码校验值。 |
 | `owner-login.json` | 所有者的密码管理器，用户在 App 里只填用户名和密码。 |
 | `owner.key` | 所有者管理端的保密存储，供配对管理或专用验收使用。 |
-| `agent-a/`、`agent-b/` | 分别交给各自受信的 Agent。B 的私钥留在 B 的独立信任域。 |
+| `agent-a/`、`agent-b/` | 分别交给各自受信的 Agent。B 的私钥由 B 的服务账号使用。北京同机部署还需信任主机 root。 |
 
 备份管理机配置时加密并限制访问。重启和升级沿用原配置目录。重新生成配置会得到其他密钥。移动云账号 AccessKey 只用于管理云资源，MemoryKit 容器无需它。绑定新服务前，给需要沿用的历史数据和授权另做迁移及校验；新实例从空授权开始。
 
@@ -93,7 +93,7 @@ python3 deploy/cloudflare/verify.py --backend standalone \
   --url "$MEMORYKIT_PUBLIC_ORIGIN" --profile "$PROFILE" --out "$PWD/tmp-mobilecloud-qa"
 ```
 
-第一条在本机验证正常写读、磁盘和 WAL、重启、旧会话、授权重放和新会话撤销。第二条通过 HTTPS 测目标服务。完整真机验收还需要手机安装该域名的应用和测试 APK、完成测试账号登录，A/B 部署也已指向该测试实例。在第二条命令末尾加 `--deployed-agents --serial "$ANDROID_SERIAL" --device-decisions direct`，将截图和脱敏日志保存在 `--out` 目录。完整准备步骤见[真机与云 Agent 验收](../../docs/CLOUDFLARE.md)。
+第一条在本机验证正常写读、磁盘和 WAL、重启、旧会话、授权重放和新会话撤销。第二条通过 HTTPS 测目标服务。完整真机验收还需要手机安装该域名的应用和测试 APK、完成测试账号登录，A/B 部署也已指向该测试实例。在第二条命令末尾加 `--deployed-agents --serial "$ANDROID_SERIAL" --device-decisions direct`，将截图和脱敏日志保存在 `--out` 目录。北京同机 Agent 的验收命令还需加 `--agent-config-dir deploy/mobilecloud/agents`。完整准备步骤见[真机与云 Agent 验收](../../docs/CLOUDFLARE.md)。
 
 更新前记录当前镜像 ID，并使用 SQLite 在线备份 API 或在服务停止后复制完整数据目录，保护并验证备份。运行同一 Compose 项目、目录和校验文件即可重建容器。恢复旧备份会还原当时的授权和会话；先隔离入口，作废旧会话、与所有者核对并重新应用撤销，再开放服务。
 
