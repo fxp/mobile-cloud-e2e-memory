@@ -29,7 +29,16 @@ function unwrapSession(env, handle) {
 }
 
 async function vault(env, path, token, body) {
-  const reply = await env.MEMORYKIT.fetch('https://memorykit.internal' + path, {
+  let target = 'https://memorykit.internal';
+  let client = env.MEMORYKIT;
+  if (env.MEMORYKIT_ORIGIN) {
+    const origin = new URL(env.MEMORYKIT_ORIGIN);
+    if (origin.protocol !== 'https:' || origin.origin !== env.MEMORYKIT_ORIGIN)
+      fail(503, 'INVALID_VAULT_ORIGIN');
+    target = origin.origin;
+    client = globalThis;
+  }
+  const reply = await client.fetch(target + path, {
     method: body ? 'POST' : 'GET', redirect: 'manual',
     headers: { ...(token && { Authorization: 'Bearer ' + token }), ...(body && { 'Content-Type': 'application/json' }) },
     body: body && JSON.stringify(body),

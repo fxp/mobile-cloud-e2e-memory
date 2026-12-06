@@ -20,3 +20,5 @@ __pycache__/
 **/pairing.key
 **/travel.private.pem
 **/owner.key
+**/verifiers.json
+**/vault.sqlite*

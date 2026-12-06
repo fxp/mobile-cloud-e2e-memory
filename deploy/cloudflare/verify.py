@@ -119,6 +119,7 @@ def device_decisions(opts, url, api, owner, a, b, out, report, cloud=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True)
+    parser.add_argument("--backend", choices=["cloudflare", "standalone"], default="cloudflare")
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     runtimes = parser.add_mutually_exclusive_group()
@@ -147,7 +148,7 @@ def main():
         parser.error("A trusted HTTPS service origin is required")
     out = opts.out
     out.mkdir(exist_ok=True, parents=True)
-    log_file = out / "cloudflare-memorykit-acceptance.txt"
+    log_file = out / (opts.backend + "-memorykit-acceptance.txt")
     log_file.write_text("")
     def report(line):
         print(line, flush=True)
@@ -206,8 +207,9 @@ def main():
         return subprocess.check_output([*cmd, *args, command, value], cwd=ROOT, env=env, timeout=90, text=True).strip()
 
     health = api("/health", 200)
-    assert health["contentMode"] == "agent-envelope-v1" and health["store"] == "durable-object-sqlite"
-    report(datetime.now(timezone.utc).isoformat(timespec="seconds") + " | " + url + " | live Cloudflare Worker + Durable Object")
+    store = "sqlite" if opts.backend == "standalone" else "durable-object-sqlite"
+    assert health["contentMode"] == "agent-envelope-v1" and health["store"] == store
+    report(datetime.now(timezone.utc).isoformat(timespec="seconds") + " | " + url + " | " + opts.backend + " / " + store)
     if opts.containers:
         report("Agent runtime: separate disposable Linux containers; each mounted only its own credentials and content key")
     cloud = None

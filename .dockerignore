@@ -15,3 +15,10 @@ android/
 **/.dev.vars*
 **/owner-login.json
 **/worker-secrets.json
+**/owner.key
+**/pairing.key
+**/invoke.key
+**/*.pem
+**/*.sqlite*
+**/verifiers.json
+tmp-*
