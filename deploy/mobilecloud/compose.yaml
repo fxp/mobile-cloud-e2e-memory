@@ -1,0 +1,33 @@
+name: memorykit
+services:
+  vault:
+    build:
+      context: ../..
+      dockerfile: deploy/mobilecloud/Dockerfile
+    image: memorykit-mobilecloud:standalone
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      MEMORYKIT_TLS_TERMINATED: "1"
+      MEMORYKIT_PUBLIC_ORIGIN: ${MEMORYKIT_PUBLIC_ORIGIN:?Set the public HTTPS origin}
+    ports:
+      - "127.0.0.1:${MEMORYKIT_LOCAL_PORT:-18789}:18789"
+    volumes:
+      - type: bind
+        source: ${MEMORYKIT_VOLUME:?Set the persistent data directory}
+        target: /var/lib/memorykit
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MEMORYKIT_VERIFIERS_FILE:?Set the verifier file}
+        target: /run/secrets/memorykit.json
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18789/health').then(async r=>process.exit(r.ok && (await r.json()).contentMode==='agent-envelope-v1'?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

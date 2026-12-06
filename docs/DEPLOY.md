@@ -2,6 +2,7 @@
 
 | 方案 | 云上进程与数据 | 入口 |
 |---|---|---|
+| 独立 MemoryKit | 单独的非 root 容器和持久目录，按 Agent、类别及操作鉴权，写入 Agent 密文信封 | [安装、密钥分发、截图与验收](../deploy/mobilecloud/README.md) |
 | v2 出行偏好 | `travel-memory-relay` 在 8792 接收设备端加密的对象；数据保存在专用云盘目录 | [安装、配对 Mac、验收与更新](MOBILE-CLOUD-V2.md) |
 | v1 手机号与共享空间 | `ecloud-poc` 在 8787 处理登录和服务端加解密；数据在原 v1 目录 | 下文为原 ECS 实验的运行说明 |
 

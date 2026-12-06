@@ -7,11 +7,20 @@ from pathlib import Path
 import secrets
 import subprocess
 import tempfile
+from urllib.parse import urlsplit
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("agent", choices=["agent-a", "agent-b"])
 parser.add_argument("--profile", required=True, type=Path)
+parser.add_argument("--memorykit-origin", help="Use this standalone HTTPS vault instead of the service binding")
 args = parser.parse_args()
+origin_args = []
+if args.memorykit_origin:
+    origin = urlsplit(args.memorykit_origin)
+    if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password or
+            args.memorykit_origin != "https://" + origin.netloc or origin.netloc != origin.netloc.lower()):
+        parser.error("Use a canonical HTTPS origin without credentials, path, query or fragment")
+    origin_args = ["--var", "AGENT_ID:" + args.agent, "--var", "MEMORYKIT_ORIGIN:" + args.memorykit_origin]
 os.umask(0o077)
 role = args.profile / args.agent
 pair = (role / "pairing.key").read_text().strip()
@@ -34,4 +43,4 @@ with tempfile.TemporaryDirectory() as tmp:
     upload = Path(tmp) / "secrets.json"
     upload.write_text(json.dumps({"INVOKE_KEY": key, "PAIRING_KEY": pair, "CONTENT_KEY": pem}))
     subprocess.run(["npx", "--yes", "wrangler@4.169.1", "deploy", "--config", str(config),
-                    "--secrets-file", str(upload)], check=True)
+                    "--secrets-file", str(upload), *origin_args], check=True)
