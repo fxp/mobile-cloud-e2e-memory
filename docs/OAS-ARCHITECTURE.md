@@ -1,5 +1,7 @@
 # OAS 上的部署架构
 
+> **访问状态（2026-12-06）**：UAT 控制台返回 `418`（WAF 拦截），Ingress `oasrt-test.139.com` TLS 被重置，云上复跑受阻；详见 [REPORT-OAS-20261206.md](REPORT-OAS-20261206.md)。
+
 本文说明 `mobile-cloud-e2e-memory` 在移动云 OAS（Open Agent Space）上的两种落地形态、网络与端口约束，以及在平台实测得到的运维事实。
 
 相关文档：[MemoryKit 标准](MEMORYKIT.md) · [双 Agent 验收报告](REPORT-OAS-LATEST.md) · [镜像部署说明](../deploy/oas/README.md)
