@@ -126,7 +126,7 @@ def main():
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     runtimes = parser.add_mutually_exclusive_group()
-    runtimes.add_argument("--deployed-agents", action="store_true", help="Use the deployed A/B Workers for consent requests, writes and plans")
+    runtimes.add_argument("--deployed-agents", action="store_true", help="Use the deployed A/B services for consent requests, writes and plans")
     runtimes.add_argument("--containers", action="store_true", help="Run A and B in separate disposable Linux containers")
     consent = parser.add_mutually_exclusive_group()
     consent.add_argument("--manual-consent", action="store_true", help="Wait for the owner to use the deployed web app")
@@ -138,7 +138,12 @@ def main():
                         help="Continue cross-app testing after android/test-account.py verified native login on this phone")
     parser.add_argument("--agent-config-dir", type=Path, default=Path(__file__).with_name("agents"),
                         help="Read deployed A/B hostnames from this Wrangler config directory")
+    parser.add_argument("--agent-ssh-ports", nargs=2, type=int, metavar=("PORT_A", "PORT_B"),
+                        help="Call ECS Agents through two existing SSH forwards bound to local loopback")
     opts = parser.parse_args()
+    if opts.agent_ssh_ports and (not opts.deployed_agents or len(set(opts.agent_ssh_ports)) != 2 or
+                                 any(not 1 <= port <= 65535 for port in opts.agent_ssh_ports)):
+        parser.error("--agent-ssh-ports needs --deployed-agents and two distinct valid local ports")
     if opts.deployed_agents and not (opts.agent_consent or opts.device_decisions == "direct"):
         parser.error("--deployed-agents requires --agent-consent or --device-decisions direct for the on-device approval and revocation flow")
     if opts.reuse_device_login and not opts.agent_consent:
@@ -220,7 +225,8 @@ def main():
     cloud = None
     if opts.deployed_agents:
         from deployed_agents import DeployedAgents
-        cloud = DeployedAgents(opts.profile, opener, report, opts.agent_config_dir)
+        agent_opener = request.build_opener(NoRedirect(), request.ProxyHandler({})) if opts.agent_ssh_ports else opener
+        cloud = DeployedAgents(opts.profile, agent_opener, report, opts.agent_config_dir, opts.agent_ssh_ports)
     phone = None
     record = None
     touched = False

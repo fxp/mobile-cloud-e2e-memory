@@ -1,4 +1,4 @@
-"""Authenticated HTTPS client for the two deployed travel Workers used by live acceptance."""
+"""Call deployed travel Agents through public HTTPS or local SSH forwards."""
 import json
 import re
 from pathlib import Path
@@ -6,17 +6,25 @@ from urllib import error, request
 
 
 class DeployedAgents:
-    def __init__(self, profile, opener, report, configs=Path(__file__).with_name("agents")):
+    def __init__(self, profile, opener, report, configs=Path(__file__).with_name("agents"), ssh_ports=None):
+        self.public_ingress = ssh_ports is None
         self.opener = opener
         self.keys = {}
         self.hosts = {}
         self.versions = {}
+        self.runtimes = {}
         self.session = None
         self.report = report
-        for role in ("agent-a", "agent-b"):
+        for index, role in enumerate(("agent-a", "agent-b")):
             self.keys[role] = (profile / role / "invoke.key").read_text().strip()
             config = json.loads(configs.joinpath(role + ".jsonc").read_text())
-            self.hosts[role] = "https://" + config["routes"][0]["pattern"]
+            self.runtimes[role] = "ecs-systemd" if any(b["binding"] == "ECS_AGENT" for b in config.get("vpc_services", [])) else "worker"
+            if ssh_ports:
+                if self.runtimes[role] != "ecs-systemd":
+                    raise ValueError("SSH forwarding requires an ECS Agent config")
+                self.hosts[role] = f"http://127.0.0.1:{ssh_ports[index]}"
+            else:
+                self.hosts[role] = "https://" + config["routes"][0]["pattern"]
 
     def call(self, role, path, body, expected, *, resume=False, credential=None):
         headers = {"Authorization": "Bearer " + (credential if credential is not None else self.keys[role]),
@@ -40,8 +48,10 @@ class DeployedAgents:
                 raise RuntimeError(f"{role} {path} expected {expected}, got {response.status} ({detail})")
             h = response.headers
             version = h.get("X-MemoryKit-Version")
-            if h.get("X-MemoryKit-Agent") != role or not version or not h.get("CF-Ray"):
-                raise RuntimeError("Missing deployed Worker identity or edge receipt")
+            if h.get("X-MemoryKit-Agent") != role or not version or (self.public_ingress and not h.get("CF-Ray")):
+                raise RuntimeError("Missing deployed Agent identity or edge receipt")
+            if self.runtimes[role] == "ecs-systemd" and h.get("X-MemoryKit-Runtime") != "ecs-systemd":
+                raise RuntimeError("Response did not come from the ECS Agent")
             if self.versions.setdefault(role, version) != version:
                 raise RuntimeError("Agent version changed during acceptance")
             if not resume and h.get("X-Agent-Session-Mode") == "resumed":
@@ -54,7 +64,8 @@ class DeployedAgents:
     def preflight(self):
         for role, other in (("agent-a", "agent-b"), ("agent-b", "agent-a")):
             self.call(role, "/authorize", {}, 401, credential=self.keys[other])
-            self.report(f"{role}: {self.hosts[role]} | deployed Worker {self.versions[role]} | other caller key rejected (401)")
+            endpoint = self.hosts[role] if self.public_ingress else "SSH forward to ECS loopback"
+            self.report(f"{role}: {endpoint} | deployed {self.runtimes[role]} (version stable) | other caller key rejected (401)")
         assert self.versions["agent-a"] != self.versions["agent-b"]
         assert self.call("agent-a", "/remember", {"preference": "synthetic-preflight"}, 403)["code"] == "MK_WRITE_NOT_AUTHORIZED"
         assert self.call("agent-b", "/plan", {"task": "synthetic-task"}, 403)["code"] == "MK_READ_NOT_AUTHORIZED"

@@ -1,0 +1,17 @@
+2026-12-06T17:00:35+00:00 | https://memorykit-ecs.xiaopingfeng.com | standalone / sqlite
+agent-a: SSH forward to ECS loopback | deployed ecs-systemd (version stable) | other caller key rejected (401)
+agent-b: SSH forward to ECS loopback | deployed ecs-systemd (version stable) | other caller key rejected (401)
+Cloud A write and fresh cloud B plan both denied before phone grants (403)
+Default deny: A write 403, B typed list 403, agent access to owner directory 403
+P0110 native consent over public HTTPS: both requests approved, A write only, B read only; zero reverse forwards
+Android owner UI via HTTPS: A write only, B read only
+Cloud A encrypted and wrote (201); fresh cloud B received only a task, recalled and decrypted the exact synthetic preference (200)
+Authorized cloud GET returned encrypted envelope only; Agent plaintext matched; ciphertext SHA-256 fd7bf37548c5a15f6fea050058d351c5a4c00aa7b8bbd3ecc6ecca568a829743
+A read 403, B write 403, B read of another type 403
+Cloud B existing session: first plan after phone UI confirmed revoke returned 403 at +586 ms; no preference returned
+Cloud B fresh session: first plan after phone UI confirmed revoke returned 403 at +1554 ms; no preference returned
+Replay of the original approval after revocation: 409
+After revoke: existing and fresh MemoryKit B credentials both denied on list and detail (403)
+Cleanup verified: synthetic memory deleted, both travel grants removed
+Phone remained signed in; all four A/B travel switches verified off on the native panel
+Logged-out owner session: 401
