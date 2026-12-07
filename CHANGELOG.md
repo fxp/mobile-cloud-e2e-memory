@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- 新增 Android 应用「行囊手记」和「周末路书」，可从 App 打开 MemoryKit 申请出行偏好的独立读写权限。周末路书在新行程中自动召回，并在返回已有行程时重新检查访问权限。
+- 移动云 Agent 加入按安装实例认证的加密手机接口，保留既有 Agent API 和记忆信封格式。
+
 - The web owner app, native Android app and example Agent support account sign-in, per-category consent, revocation and activity history.
 - The cloud Vault accepts Agent-encrypted envelopes. Deploy with SQLite on Node.js 24 or on Cloudflare Durable Objects.
 - The travel Vault uses the macOS Keychain and can delegate itinerary selection to the device.

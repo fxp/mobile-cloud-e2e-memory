@@ -9,6 +9,9 @@ Group=memorykit-%i
 Environment=AGENT_ID=%i
 LoadCredential=pairing.key:/etc/memorykit-agents/%i/pairing.key
 LoadCredential=invoke.key:/etc/memorykit-agents/%i/invoke.key
+StateDirectory=memorykit-mobile-%i
+StateDirectoryMode=0700
+LoadCredential=mobile.json:/etc/memorykit-agents/%i/mobile.json
 LoadCredential=content.pem:/etc/memorykit-agents/%i/content.pem
 ExecStart=/opt/memorykit/runtime/node-24.22.3 /opt/memorykit-agents/current/deploy/mobilecloud/agents/service.mjs
 Restart=on-failure

@@ -66,7 +66,9 @@ async function perform(env, path, input, token) {
   if (!items.length) return { recalled: false, message: input.task + ' · 使用默认行程，没有可用偏好。' };
   const id = items[0].id;
   const record = await vault(env, memories + '/' + encodeURIComponent(id), token);
-  return { recalled: true, message: input.task + ' · 规划时采用的出行偏好：' + envelope.open(record, type, id, env.CONTENT_KEY) };
+  const preference = envelope.open(record, type, id, env.CONTENT_KEY);
+  return { recalled: true, message: input.task + ' · 规划时采用的出行偏好：' + preference,
+    ...(input.includePreference === true && { preference }) };
 }
 
 export default {

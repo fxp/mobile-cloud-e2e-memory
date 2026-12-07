@@ -39,6 +39,8 @@ test('deployed travel agents isolate callers, retain only encrypted reader sessi
   assert.equal((await call(a, '/remember', { preference: sample })).status, 201);
   assert(!JSON.stringify(stored).includes(sample));
   assert.equal(sessions.size, 0);
+  const mobile = await call(b, '/plan', { task: '行程', includePreference: true });
+  assert.equal((await mobile.json()).preference, sample);
   const first = await call(b, '/plan', { task: '行程', keepSession: true });
   assert.equal(first.headers.get('X-Agent-Session-Mode'), 'fresh');
   const { message, session } = await first.json();
