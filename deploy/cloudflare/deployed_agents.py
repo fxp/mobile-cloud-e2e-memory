@@ -6,8 +6,9 @@ from urllib import error, request
 
 
 class DeployedAgents:
-    def __init__(self, profile, opener, report, configs=Path(__file__).with_name("agents"), ssh_ports=None):
+    def __init__(self, profile, opener, report, configs=Path(__file__).with_name("agents"), ssh_ports=None, direct_origin=None):
         self.public_ingress = ssh_ports is None
+        self.direct = direct_origin is not None
         self.opener = opener
         self.keys = {}
         self.hosts = {}
@@ -17,6 +18,10 @@ class DeployedAgents:
         self.report = report
         for index, role in enumerate(("agent-a", "agent-b")):
             self.keys[role] = (profile / role / "invoke.key").read_text().strip()
+            if direct_origin:
+                self.runtimes[role] = "ecs-systemd"
+                self.hosts[role] = direct_origin + "/agents/" + role
+                continue
             config = json.loads(configs.joinpath(role + ".jsonc").read_text())
             self.runtimes[role] = "ecs-systemd" if any(b["binding"] == "ECS_AGENT" for b in config.get("vpc_services", [])) else "worker"
             if ssh_ports:
@@ -48,8 +53,10 @@ class DeployedAgents:
                 raise RuntimeError(f"{role} {path} expected {expected}, got {response.status} ({detail})")
             h = response.headers
             version = h.get("X-MemoryKit-Version")
-            if h.get("X-MemoryKit-Agent") != role or not version or (self.public_ingress and not h.get("CF-Ray")):
+            if h.get("X-MemoryKit-Agent") != role or not version or (self.public_ingress and not self.direct and not h.get("CF-Ray")):
                 raise RuntimeError("Missing deployed Agent identity or edge receipt")
+            if self.direct and (h.get("X-MemoryKit-Ingress") != "mobilecloud-https" or h.get("CF-Ray")):
+                raise RuntimeError("Agent did not respond through the direct ECS HTTPS listener")
             if self.runtimes[role] == "ecs-systemd" and h.get("X-MemoryKit-Runtime") != "ecs-systemd":
                 raise RuntimeError("Response did not come from the ECS Agent")
             if self.versions.setdefault(role, version) != version:

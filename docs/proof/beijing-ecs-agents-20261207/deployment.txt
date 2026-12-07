@@ -1,7 +1,0 @@
-agent-a: active, enabled, OS user memorykit-agent-a; can read own content key; cannot read Vault SQLite
-agent-b: active, enabled, OS user memorykit-agent-b; can read own content key; cannot read Vault SQLite
-memorykit: cannot read B private key in source directory or service credential mount
-memorykit-agent-a: cannot read B private key in source directory or service credential mount
-A has a public key, B has a valid private key. Both listeners are loopback-only. Vault is on mounted LUKS2 storage.
-Both public Agent domains returned 401 without credentials and identified the correct Agent and ecs-systemd runtime.
-The two active Cloudflare ingress deployments each have zero secret bindings after migration.

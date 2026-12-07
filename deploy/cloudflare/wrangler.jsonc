@@ -4,7 +4,7 @@
   "compatibility_date": "2026-05-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  "routes": [{ "pattern": "memorykit.xiaopingfeng.com", "custom_domain": true }],
+  "routes": [{ "pattern": "memorykit.example.org", "custom_domain": true }],
   "preview_urls": false,
   "observability": { "enabled": false },
   "durable_objects": { "bindings": [{ "name": "VAULT", "class_name": "MemoryVault" }] },

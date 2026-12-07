@@ -162,6 +162,27 @@ public final class AccountSmoke extends Instrumentation {
     @Override public void onStart() {
         Bundle report = new Bundle();
         try {
+            if ("transport".equals(phase)) {
+                String origin = getTargetContext().getString(R.string.service_origin);
+                javax.net.ssl.HttpsURLConnection connection = (javax.net.ssl.HttpsURLConnection)
+                    new java.net.URL(origin + "/health").openConnection(java.net.Proxy.NO_PROXY);
+                try {
+                    connection.setConnectTimeout(10000);
+                    connection.setReadTimeout(10000);
+                    connection.setInstanceFollowRedirects(false);
+                    if (connection.getResponseCode() != 200 ||
+                        !"mobilecloud-https".equals(connection.getHeaderField("X-MemoryKit-Ingress")) ||
+                        connection.getHeaderField("CF-Ray") != null) throw new AssertionError("Unexpected ingress");
+                    byte[] leaf = connection.getServerCertificates()[0].getEncoded();
+                    byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(leaf);
+                    report.putString("leafSha256", android.util.Base64.encodeToString(digest, android.util.Base64.NO_WRAP));
+                    report.putString("result", "PASS direct HTTPS using Android trust store");
+                    finish(Activity.RESULT_OK, report);
+                } finally {
+                    connection.disconnect();
+                }
+                return;
+            }
             if ("revoke".equals(phase) || "audit".equals(phase) || "grants".equals(phase) || "clean".equals(phase)) {
                 ownerPanel(phase);
                 report.putString("result", "PASS panel " + phase);

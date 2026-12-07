@@ -1,4 +1,0 @@
-2026-12-04 | nubia P0110 | cloud Agent verification exit status 0
-Synthetic memory deleted and returned 404; both travel grants removed. Retained remote B session explicitly closed.
-Native Kit confirmed A and B read/write travel switches all off; device account remains signed in. Test controller owner session after logout: 401.
-Android test APK assembled; Android lint passed; 29 MemoryKit and 9 Agent regression tests passed.

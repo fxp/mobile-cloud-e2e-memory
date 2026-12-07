@@ -19,7 +19,7 @@
 以下命令面向使用 systemd 的 Linux ECS。在 ECS 的管理员 shell 中执行。准备 Git 和系统级 Node.js 18.17 或更高版本，确保 Node 安装在 `/usr/local/bin` 或 `/usr/bin`。仅需 Node 内置模块。将示例 SSH 主机别名 `memory-ecs` 配置为自己的实例。
 
 ```sh
-git clone https://github.com/fxp/mobile-cloud-e2e-memory.git /opt/travel-memory-v2
+git clone "${REPO_URL:?请指定你的仓库 URL}" /opt/travel-memory-v2
 cd /opt/travel-memory-v2
 env PATH=/usr/local/bin:/usr/bin:/bin node --version
 git rev-parse --short HEAD
@@ -105,7 +105,7 @@ process.exitCode = files.length > 0 && valid === files.length && hits === 0 ? 0 
 NODE
 ```
 
-验收时记录代码提交号、服务状态、权限变更前后的界面截图、两台机器的脱敏日志和对象检查结果。在本地分机预检中，Mac 使用真实钥匙串，通过 OpenSSH 隧道访问 Ubuntu 虚拟机内的 relay。一次写入和一次召回分别产生一次 PUT 和 GET；撤销后的两次读取均无新增 GET。Ubuntu systemd 255 也通过了仓库 unit 的静态检查。移动云目标实例上的 v2 分机部署与 SSH 链路仍待现场验收。原 v1 的 ECS 实验另有历史记录。[Linux 与 SSH 隧道预检日志](proof/travel-v2-ecs-preflight.txt) · [图文手册](TRAVEL-VAULT.md) · [v2 测试日志](proof/travel-v2-tests.txt) · [v1 移动云实验](EXPERIMENT.md)
+记录代码提交号、授权状态和 HTTP 结果。[设备侧操作手册](TRAVEL-VAULT.md)
 
 ## 4. 更新与停止
 

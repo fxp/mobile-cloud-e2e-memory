@@ -6,7 +6,7 @@
   "preview_urls": false,
   "routes": [
     {
-      "pattern": "memorykit-ecs-agent-a.xiaopingfeng.com",
+      "pattern": "memorykit-ecs-agent-a.example.org",
       "custom_domain": true
     }
   ],

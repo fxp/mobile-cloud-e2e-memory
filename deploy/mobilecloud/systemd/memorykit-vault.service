@@ -12,7 +12,7 @@ WorkingDirectory=/opt/memorykit/current
 LoadCredential=verifiers.json:/etc/memorykit/verifiers.json
 Environment=MEMORYKIT_VERIFIERS_FILE=/run/credentials/memorykit-vault.service/verifiers.json
 Environment=MEMORYKIT_DATA_DIR=/srv/memorykit/vault
-Environment=MEMORYKIT_PUBLIC_ORIGIN=https://memorykit-ecs.xiaopingfeng.com
+EnvironmentFile=/etc/memorykit/vault.env
 Environment=BIND_HOST=127.0.0.1
 Environment=PORT=18789
 ExecStartPre=/usr/bin/mountpoint -q /srv/memorykit/vault

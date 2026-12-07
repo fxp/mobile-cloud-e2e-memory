@@ -1,297 +1,55 @@
 # Mobile Cloud E2E Memory
 
-> 移动云上的 Shared Agent Memory 参考实现。v2 在用户设备授权 Agent、加解密和召回记忆，ECS 保存密文对象。v1 保留手机号登录、共享空间和受控发钥流程。
->
-> **v1 Status: reference / POC.** v1 不是严格 E2EE，也不是生产加固版本。部署真实用户数据前请阅读 [SECURITY.md](SECURITY.md)。
+MemoryKit 让用户决定哪个 Agent 可以读写哪一类记忆。仓库提供 Web 和 Android 授权中心、Agent 接入示例，以及分别在设备和云端管理密钥的参考实现。用自带的两个出行助手就能试用授权、跨会话召回和撤销。
 
-## 由 Agent 唤起 MemoryKit 授权
+## 在本机试用
 
-出行助手可通过 Android SDK 唤起 MemoryKit，让用户按记忆类别分别同意读取或写入。云端 Agent 可发送手机申请链接，并用自己的会话查询决定。用户在授权中心撤销后，已有会话的下一次读取也会被拒绝。[双 App 操作手册、SDK 示例与 Pixel 真机证据](docs/AGENT-CONSENT.md)
+在项目根目录使用 Node.js 24 和 npm 运行：
 
-## Cloudflare 共享记忆服务
-
-移动云可以独立运行同一套 MemoryKit 授权 API、网页和密文存储。部署包采用 Node.js 24、SQLite 持久卷和 HTTPS 入口，每个实例服务一位所有者。北京 ECS 运行独立 Vault 和 Agent A、B，努比亚通过公网逐项授权。见[移动云授权中心](https://memorykit-ecs.xiaopingfeng.com/memorykit/)、[安装手册](deploy/mobilecloud/README.md)和[北京真机验收记录](docs/proof/beijing-ecs-agents-20261207/README.md)。
-
-在[线上授权中心](https://memorykit.xiaopingfeng.com/memorykit/)按类别管理 Agent 读写权限。MemoryKit 存储服务保存密文信封。云端 A 加密写入，云端 B 在获准的新会话中召回、解密。手机撤销后新旧会话都会在下一次访问时被拒绝。[接入、密钥分发、部署与公网验收](docs/CLOUDFLARE.md)
-
-## MemoryKit 用户授权 App
-
-在仓库根目录运行 `npm run memorykit:service`，打开 [本机授权中心](http://127.0.0.1:8794/memorykit/)，用用户名和密码登录。可按 9 类记忆或按助手分别管理读写权限、即时撤销和查看自己的活动记录。Web App 支持手机布局和主屏幕入口。[使用手册、服务镜像与实测截图](docs/MEMORYKIT-APP.md)
-
-Android 版自动连接已部署的云服务，登录后可按类别管理各 Agent 的读写权限，并在七天内恢复登录。[Android 构建、真机使用手册与截图](docs/ANDROID-APP.md)
-
-## 出行偏好 · 本机 Vault（v2）
-
-在 Mac 上运行 `npm run travel`，打开终端给出的私有入口。用户可以授予 A 写入出行偏好、授予 B 读取，并随时撤销。B 在新会话的行程任务中自动召回；设备钥匙串持钥，独立存储服务只接收密文。验收命令为 `npm run test:travel`。[图文使用手册与实测证据](docs/TRAVEL-VAULT.md)
-
-部署到移动云时，在 ECS 上安装专用 systemd 服务，使用云盘保存密文；Mac 通过 SSH 隧道连接。每个实例配对一个用户 Vault。云端 API 为 `PUT/GET /v2/objects/<id>`，由 Vault 使用同步凭证调用。本机链路已验收，v2 的目标 ECS 分机验收按部署文档执行。[移动云 ECS v2 方案与部署步骤](docs/MOBILE-CLOUD-V2.md)
-
-## 云端 Agent 使用出行偏好
-
-云端旅行助手 C 可以提交三个候选方案，用户单独授权后，Vault 在 Mac 上按偏好选择并展示结果。C 只收回执。参考云端进程为 `npm run travel:agent`，专用验收为 `npm run test:cloud-agent`。已在本地 Linux 虚拟机上跑通云端进程和双向 SSH 链路，真实移动云分机验收待执行。[接入方案与协议](docs/CLOUD-AGENT.md) · [移动云全流程测试步骤](docs/MOBILE-CLOUD-AGENT-E2E.md)
-
-## 手机号登录与共享空间（v1）
-
-一个 Node.js 18+、无构建步骤的最小实现：
-
-```
-手机号登录（dev OTP / 号码认证适配器）
-  -> token 绑定 Agent + 会话
-  -> Agent 写 Memory：AES-256-GCM 信封加密
-  -> 密文落本地磁盘 / EOS / MySQL
-  -> 登录后 Key Service 发放 SpaceKey
-  -> Agent 本地派生 ItemKey 解密
-  -> 登出：token 与会话立即失效
+```sh
+npm ci
+npm run memorykit:service
 ```
 
-- 单进程即可跑通，默认零第三方依赖（MySQL 模式需要 `mysql2`）
-- 本地回归 **110 项**，包括基线 49 项、MemoryKit 26 项、MemoryKit HTTP 17 项、Travel 10 项和云端 Agent 8 项
-- 已在移动云 ECS（Ubuntu 22.04 / 2C2G）实际部署验证
+打开 [本机授权中心](http://127.0.0.1:8794/memorykit/)。首次启动时服务会生成账号，终端会显示 `owner-login.json` 的位置。默认数据目录是 `~/.memorykit`，可用 `MEMORYKIT_DIR` 指定其他目录。
 
----
+1. 登录后打开「记忆类别 → 出行偏好」，给 Agent A 打开写入，给 Agent B 打开读取。
+2. 保持服务运行，在第二个终端、同一仓库目录运行以下命令。A 写入合成偏好，B 在全新会话中规划行程。
 
-## Features · v1
+   ```sh
+   pair="${MEMORYKIT_DIR:-$HOME/.memorykit}/pairing/agents"
+   MEMORYKIT_AGENT_KEY_FILE="$pair/agent-a.key" node examples/paired-travel.js remember "优先铁路"
+   MEMORYKIT_AGENT_KEY_FILE="$pair/agent-b.key" node examples/paired-travel.js plan "周五去杭州"
+   ```
 
-- **MemoryKit standard**: HealthKit-style typed memory (`mk.type.*`) with per-type, per-Agent read/write grants. See [docs/MEMORYKIT.md](docs/MEMORYKIT.md).
-- **OAS-ready**: runs on 移动云 OAS with VNC/SSH; two-agent end-to-end verified. See [docs/OAS-ARCHITECTURE.md](docs/OAS-ARCHITECTURE.md) and [docs/REPORT-OAS-LATEST.md](docs/REPORT-OAS-LATEST.md).
-- **Owner console**: open `/v1/mk/console` to grant/revoke read/write per Agent × type and inspect audit. See [docs/MEMORYKIT-REPORT.md](docs/MEMORYKIT-REPORT.md).
-- **Phone login**: dev OTP for local tests; 移动云号码认证 adapter via `PHONE_AUTH_URL`.
-- **Agent isolation**: each Agent gets a `private:<agentId>` space; shared spaces require explicit membership.
-- **Envelope encryption**: `MK -> UMK -> SpaceKey -> ItemKey`, HKDF-SHA256 + AES-256-GCM.
-- **AAD binding**: user + space + memory + version; ciphertext cannot be moved across users/spaces.
-- **Login-gated key release**: Key Service returns SpaceKey only after token, session, and space checks.
-- **Agent-side decrypt**: Agent derives ItemKey locally; server-side read is optional.
-- **Storage adapters**: local disk, S3-compatible EOS (SigV4), MySQL.
-- **Honest security model**: documents exactly what is and is not protected.
+3. B 的结果会包含「优先铁路」。在授权中心关闭 B 的读取，再运行同一条 `plan` 命令，B 将返回默认行程。撤销在下一次访问生效，Agent 先前保存的副本仍由它掌握。
 
----
+## 选择运行方式
 
-## Architecture · v1
+| 运行方式 | 谁能解密记忆正文 | 入口 |
+| --- | --- | --- |
+| 本机配对服务 | 本机 Node 服务及获准读取的 Agent | [Web 授权中心与容器部署](docs/MEMORYKIT-APP.md) |
+| 云端密文服务 | A 加密写入，持有类别私钥的 B 解密。Vault 保存密文信封和授权元数据 | [Node 24 + SQLite](deploy/mobilecloud/README.md) · [Cloudflare Workers](docs/CLOUDFLARE.md) |
+| macOS 出行 Vault | Mac 钥匙串持钥，设备完成加解密。远程 Agent C 可委托设备选择行程并收到回执 | [设备端演示](docs/TRAVEL-VAULT.md) · [云端 Agent 协议](docs/CLOUD-AGENT.md) |
+| v1 手机号与共享空间 | Node 服务持有主密钥，登录后也可给获准的 Agent 发放空间密钥 | [架构与密钥层级](docs/ARCHITECTURE.md) · [v1 API](docs/V1.md) |
 
-```mermaid
-flowchart LR
-  A[Agent A] --> AUTH[Auth Service]
-  B[Agent B] --> AUTH
-  AUTH --> TOKEN[Token + Session]
-  A --> KEY[Key Service]
-  B --> KEY
-  A --> MEM[Memory Service]
-  B --> MEM
-  KEY -->|SpaceKey after login| A
-  KEY -->|SpaceKey after login| B
-  MEM --> CRYPTO[AES-256-GCM]
-  CRYPTO --> STORE[(Local disk / EOS / MySQL)]
+本机入门使用第一行的配对服务。v1 的固定验证码仅供本地开发。各模式的授权角色、可见元数据和信任边界见[安全说明](SECURITY.md)。
+
+## 接入自己的 Agent
+
+- 记忆类型、逐项读写授权和审计接口见 [MemoryKit 协议](docs/MEMORYKIT.md)。
+- Android 端包含授权 App、客户端 SDK 和示例助手。构建时指定自己的 HTTPS 服务，用户可以在助手发起申请后逐项批准。[Android 构建](docs/ANDROID-APP.md) · [申请与回调](docs/AGENT-CONSENT.md)
+- 独立 Vault 和云端 Agent 可分别部署。部署模板中的 `example.org` 地址需换成自己控制的域名。云端验收脚本会变更授权并清理合成记录，请使用专用测试实例。[部署手册](deploy/mobilecloud/README.md)
+
+## 开发与验证
+
+```sh
+npm run check
+npm run test:local
 ```
 
-完整架构图、时序图、已完成/待接真实矩阵见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+本地套件会启动临时服务，使用合成数据覆盖登录、授权、读写、会话撤销和 SQLite 重启恢复。远程 HTTP 测试、Android 构建和贡献流程见[贡献指南](CONTRIBUTING.md)。安全问题请按[安全报告说明](SECURITY.md)私下反馈。
 
-密钥层级：
+仓库也提供用于 v1 接入和验收的 [OpenCode Skill](.opencode/skills/mobile-cloud-e2e-memory/SKILL.md)。
 
-```
-MK (KMS or local master.key)
- └─ UMK      = HKDF(MK, "umk:" + userId)
-     └─ SpaceKey = HKDF(UMK, "space:" + spaceId)
-         └─ ItemKey  = HKDF(SpaceKey, "item:" + memoryId)
-             └─ AES-256-GCM(plaintext, AAD={u,s,m,v:1})
-```
-
----
-
-## Quick start · v1
-
-### Local
-
-```bash
-git clone <your-fork-url>
-cd mobile-cloud-e2e-memory   # or the directory you cloned into
-cp .env.example .env
-npm run init
-npm start
-# http://127.0.0.1:8787
-```
-
-In another terminal:
-
-```bash
-TOKEN=$(curl -s http://127.0.0.1:8787/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"agent_id":"agent-a","phone":"13800138000","code":"123456"}' \
-  | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).token')
-
-curl -s http://127.0.0.1:8787/v1/memory \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"content":"用户偏好：回答尽量简洁","tags":["preference"]}'
-
-curl -s "http://127.0.0.1:8787/v1/memory?space=private%3Aagent-a" \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-### Docker
-
-```bash
-cp .env.example .env
-docker compose up --build
-# data is persisted in ./data
-```
-
-### OAS（移动智能体运行时）
-
-镜像基于公共镜像 `oas-common` 构建，可获得平台的 VNC / SSH 终端 / 文件管理；服务端口固定 `8080`，数据落 `/mnt/data`，启动由 `/etc/oas/services/agent-memory/run` 接管（不写 CMD/ENTRYPOINT）。构建、环境变量、验收命令与限制见 [deploy/oas/README.md](deploy/oas/README.md)。
-
-### Tests
-
-```bash
-npm run check                 # syntax check
-npm test                      # local E2E, 12 checks
-npm run test:mobilecloud      # phone-auth adapter, 6 checks
-
-# with the service running:
-npm run test:remote           # 18 checks
-npm run test:agent-decrypt    # 13 checks
-```
-
-Expected: **12 + 18 + 13 + 6 = 49 checks**, plus `npm run test:memorykit` (21 checks) and `npm run test:memorykit:remote` (17 checks) for the authorization model. Details and evidence:
-[docs/E2E.md](docs/E2E.md) and [docs/MEMORYKIT-EXPERIMENT.md](docs/MEMORYKIT-EXPERIMENT.md).
-
----
-
-## API · MemoryKit
-
-| Method | Path | Actor | Purpose |
-|---|---|---|---|
-| GET | `/v1/mk/console` | public page | owner authorization console |
-| POST | `/v1/owner/login` | user | phone login for the owner (authorization only) |
-| GET | `/v1/mk/types` | any | memory type catalog |
-| GET | `/v1/mk/status` | Agent | own authorization status per type |
-| GET | `/v1/mk/agents` | owner | registered Agents + grant summary |
-| GET/PUT/DELETE | `/v1/mk/grants` | owner | view / grant / revoke per (agent, type) |
-| DELETE | `/v1/mk/agents/:agentId/grants` | owner | revoke all grants for one Agent |
-| POST/GET/DELETE | `/v1/mk/memories[/:id]` | Agent | typed memory CRUD, filtered by grants |
-| GET | `/v1/mk/audit?agent_id=&type=&action=&result=` | owner | filtered audit trail |
-
-## API · v1
-
-| Method | Path | Purpose |
-|---|---|---|
-| POST | `/v1/auth/login` | phone + OTP, or `phone_token` via 号码认证 |
-| POST | `/v1/auth/logout` | revoke the session |
-| GET | `/v1/whoami` | current user / Agent |
-| POST | `/v1/memory` | write encrypted Memory |
-| GET | `/v1/memory?space=` | list metadata (no plaintext) |
-| GET | `/v1/memory/:id?space=` | server-side decrypt read |
-| DELETE | `/v1/memory/:id?space=` | delete |
-| POST | `/v1/keys/space` | release SpaceKey after login |
-| GET | `/v1/memory/:id/ciphertext?space=` | ciphertext for Agent-side decrypt |
-| GET | `/health` | health check |
-
-Spaces:
-
-- `private:<agentId>` — only that Agent.
-- `shared:<name>` — explicit membership in `agents.json`.
-
----
-
-## Storage backends · v1
-
-| Store | Env | Notes |
-|---|---|---|
-| local | `STORE=local` | default, zero dependencies; ciphertext on disk |
-| EOS | `STORE=eos` + `EOS_AK/SK/BUCKET` | S3 SigV4; **EOS AK ≠ cloud account AK** |
-| MySQL | `STORE=mysql` + `MYSQL_URL` | `memory_objects(k, body)`; run `npm run mysql:init` |
-
-移动云账号限制（实测）：
-
-- EOS 对互联网个人用户暂停订购。
-- 云数据库 MySQL 对互联网客户下单被拒。
-- KMS 未订购时报 `CustomerNoOrder`。
-- 个人账号可用 ECS + 本地云盘跑通完整流程。
-
-详见 [docs/PITFALLS.md](docs/PITFALLS.md) 和 [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md)。
-
----
-
-## Security model (read this) · v1
-
-**This is not strict end-to-end encryption.** The server holds the master key
-(or can use KMS) and the server-side read endpoint can decrypt. The accurate
-description is **server-side envelope encryption + login-gated key release**.
-
-What is protected:
-
-- Memory content is encrypted at rest.
-- Per-user, per-space, per-item keys; AAD prevents ciphertext swapping.
-- Tokens are Agent-bound and session-bound; logout revokes the session.
-- Key Service checks token, session, and space permission before releasing a key.
-
-What is not protected:
-
-- A compromised server or master key can decrypt memory.
-- `data/master.key` is on the host by default; use KMS/HSM or a TEE in production.
-- Dev OTP is fixed; real phone auth needs carrier/business onboarding.
-- Sessions are in process memory; no TLS/WAF/audit/rate limit by default.
-- Once a SpaceKey or plaintext is returned, it cannot be remotely erased.
-
-For strict E2EE, keep the key on the user device (Secure Enclave/Keystore/
-passkey) or run the Agent in a TEE. See [SECURITY.md](SECURITY.md).
-
----
-
-## Agent Skill
-
-This repo ships an OpenCode skill at
-`.opencode/skills/mobile-cloud-e2e-memory/`. It covers the v1 minimal path
-(phone login, envelope encryption, login-gated key release) and can be loaded
-with `@mobile-cloud-e2e-memory` when using OpenCode in this repo.
-
-## Documentation
-
-| Doc | Contents |
-|---|---|
-| [移动云 ECS v2 部署](docs/MOBILE-CLOUD-V2.md) | Mac/ECS 职责、systemd、SSH 配对、现场验收和更新 |
-| [v2 图文使用手册](docs/TRAVEL-VAULT.md) | 按类别授权、出行偏好写入、跨会话召回、撤销和证据 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | architecture + sequence diagrams, completed/pending matrix |
-| [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | real deployment timeline, failures, evidence |
-| [docs/MEMORYKIT.md](docs/MEMORYKIT.md) | typed memory standard + per-type authorization model |
-| [docs/OAS-ARCHITECTURE.md](docs/OAS-ARCHITECTURE.md) | 移动云 OAS 上的部署架构、端口/网络约束与运维事实 |
-| [docs/REPORT-OAS-LATEST.md](docs/REPORT-OAS-LATEST.md) | 最新方案在 OAS 上的可完成性验收（含截图） |
-| [docs/MEMORYKIT-REPORT.md](docs/MEMORYKIT-REPORT.md) | MemoryKit design, security analysis, deployment, 105-check results |
-| [docs/MEMORYKIT-EXPERIMENT.md](docs/MEMORYKIT-EXPERIMENT.md) | MemoryKit optimization + deployment experiment log with screenshots |
-| [docs/E2E.md](docs/E2E.md) | 49-check acceptance details |
-| [docs/MINIMAL-PATH-PROOF.md](docs/MINIMAL-PATH-PROOF.md) | minimal-path proof with screenshots and runtime evidence |
-| [docs/GAP-ANALYSIS.md](docs/GAP-ANALYSIS.md) | what is still missing for production / strict E2EE |
-| [docs/DEPLOY.md](docs/DEPLOY.md) | ECS deploy, systemd, SSH tunnel |
-| [docs/PITFALLS.md](docs/PITFALLS.md) | full pitfall log |
-
----
-
-## Repository layout
-
-```
-.
-├── server.js              # HTTP entrypoint
-├── config.js              # .env + key bootstrap
-├── lib/
-│   ├── crypto.js          # HKDF + AES-256-GCM
-│   ├── auth.js            # login, token, sessions, agent registry
-│   ├── memory.js          # ACL + encrypt/decrypt + storage
-│   ├── memorykit.js       # typed memory + per-type grants (HealthKit-style)
-│   └── store.js           # local / EOS / MySQL adapters
-├── scripts/               # init, EOS bucket, MySQL schema
-├── test/                  # 4 acceptance suites
-├── tools/                 # minimal 移动云 OpenAPI/EOS signers
-├── docs/                  # architecture, experiment, acceptance, gaps
-├── Dockerfile
-├── docker-compose.yml
-└── .github/               # issue / PR templates
-```
-
----
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: see [SECURITY.md](SECURITY.md).
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+项目代码沿用 [MIT 许可证](LICENSE)。Android Gradle Wrapper 随附上游的[许可证](android/gradle/wrapper/LICENSE)和[声明](android/gradle/wrapper/NOTICE)。
