@@ -1,6 +1,6 @@
 # MemoryKit 产品页
 
-产品介绍和真实 Android 演示，公开入口为 https://memkit.xiaopingfeng.com/ 。独立 Cloudflare Worker 托管静态页面，记忆服务和 Agent 仍按原部署运行。页面无需登录，可播放约 71 秒的游记与行程实录，并跳转到首次授权、写入、召回和撤销环节。
+产品介绍和真实 Android 演示，公开入口为 https://memkit.xiaopingfeng.com/ 。独立 Cloudflare Worker 托管静态页面，记忆服务和 Agent 仍按原部署运行。页面无需登录，可播放约 87 秒（含八段各两秒的步骤说明）的游记与行程实录，并跳转到首次授权、写入、召回和撤销环节。
 
 ## 本机预览
 
@@ -12,7 +12,7 @@ curl --fail --location https://memkit.xiaopingfeng.com/media/recall.jpg --output
 npx wrangler@4.169.1 dev --config landing/wrangler.jsonc
 ```
 
-使用 Wrangler 预览视频，以验证分段读取。网页使用原生视频控件。视频分段路径由 worker.mjs 提供单区间、尾部区间和 HEAD 响应，以支持播放器拖动进度条与步骤按钮跳转。该处理面向这段约 3.5 MB 的短视频。
+使用 Wrangler 预览视频，以验证分段读取。网页使用原生视频控件。视频分段路径由 worker.mjs 提供单区间、尾部区间和 HEAD 响应，以支持播放器拖动进度条与步骤按钮跳转。该处理面向这段约 3.7 MB 的短视频。
 
 ## 发布
 

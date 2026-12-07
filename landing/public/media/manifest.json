@@ -1,5 +1,5 @@
 {
-  "description": "Synthetic travel preferences, recorded on the authorized Android test handset.",
+  "description": "Real Android travel scenario, with eight two-second title cards before key steps. Synthetic travel preferences.",
   "files": [
     {
       "file": "recall.jpg",
@@ -8,8 +8,68 @@
     },
     {
       "file": "travel-story.mp4",
-      "sha256": "050d02e11291a43c44343cac3412d3ec03c688cb375526e8d8a1b98e083ddcd5",
-      "bytes": 3627851
+      "sha256": "a494c4de08d91796fcc0f94e75f0ae887a0d37c3df717211b2c7b9e2a017b249",
+      "bytes": 3911482
     }
-  ]
+  ],
+  "duration_seconds": 87.366667,
+  "cards": [
+    {
+      "source_time": 0,
+      "output_time": 0,
+      "duration": 2,
+      "title": "写下一段旅途随记",
+      "explanation": "游记助手整理旅途片段"
+    },
+    {
+      "source_time": 5,
+      "output_time": 7,
+      "duration": 2,
+      "title": "第一次使用，先授权",
+      "explanation": "只允许写入出行偏好，返回后自动完成保存"
+    },
+    {
+      "source_time": 21,
+      "output_time": 25,
+      "duration": 2,
+      "title": "再次整理游记 / 不用重复授权",
+      "explanation": "权限有效时，自动记下习惯"
+    },
+    {
+      "source_time": 25,
+      "output_time": 31,
+      "duration": 2,
+      "title": "换个助手 / 规划下一次出行",
+      "explanation": "只说目的地，首次允许读取偏好"
+    },
+    {
+      "source_time": 40,
+      "output_time": 48,
+      "duration": 2,
+      "title": "新会话里 / 自动用上你的习惯",
+      "explanation": "游记中的高铁、靠窗偏好进入行程"
+    },
+    {
+      "source_time": 45,
+      "output_time": 55,
+      "duration": 2,
+      "title": "再规划一次 / 也不用重复授权",
+      "explanation": "每次访问仍会检查当前权限"
+    },
+    {
+      "source_time": 51,
+      "output_time": 63,
+      "duration": 2,
+      "title": "在手机上 / 随时撤销读取",
+      "explanation": "到 MemoryKit 关闭这个助手的权限"
+    },
+    {
+      "source_time": 62,
+      "output_time": 76,
+      "duration": 2,
+      "title": "撤销后 / 新旧会话都被拒绝",
+      "explanation": "再次使用记忆，需要重新授权"
+    }
+  ],
+  "source_sha256": "050d02e11291a43c44343cac3412d3ec03c688cb375526e8d8a1b98e083ddcd5"
 }
