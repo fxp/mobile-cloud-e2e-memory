@@ -255,6 +255,7 @@ with `@mobile-cloud-e2e-memory` when using OpenCode in this repo.
 | [docs/MEMORYKIT.md](docs/MEMORYKIT.md) | typed memory standard + per-type authorization model |
 | [docs/OAS-ARCHITECTURE.md](docs/OAS-ARCHITECTURE.md) | 移动云 OAS 上的部署架构、端口/网络约束与运维事实 |
 | [docs/REPORT-OAS-LATEST.md](docs/REPORT-OAS-LATEST.md) | 最新方案在 OAS 上的可完成性验收（含截图） |
+| [docs/REPORT-OAS-20261206.md](docs/REPORT-OAS-20261206.md) | 2026-12-06 复验：控制台闭环通过，OAS 环境访问受阻记录 |
 | [docs/MEMORYKIT-REPORT.md](docs/MEMORYKIT-REPORT.md) | MemoryKit design, security analysis, deployment, 105-check results |
 | [docs/MEMORYKIT-EXPERIMENT.md](docs/MEMORYKIT-EXPERIMENT.md) | MemoryKit optimization + deployment experiment log with screenshots |
 | [docs/E2E.md](docs/E2E.md) | 49-check acceptance details |
