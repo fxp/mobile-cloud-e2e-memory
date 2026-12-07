@@ -1,0 +1,15 @@
+{
+  "description": "Synthetic travel preferences, recorded on the authorized Android test handset.",
+  "files": [
+    {
+      "file": "recall.jpg",
+      "sha256": "5daf5ce52a061865f1473710d710058bdab2fb5f4fde88e08f165d19b070ae2a",
+      "bytes": 127753
+    },
+    {
+      "file": "travel-story.mp4",
+      "sha256": "050d02e11291a43c44343cac3412d3ec03c688cb375526e8d8a1b98e083ddcd5",
+      "bytes": 3627851
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "memkit-product",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [{"pattern": "memkit.xiaopingfeng.com", "custom_domain": true}],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/media/travel-story.mp4"]
+  },
+  "observability": {"enabled": false}
+}

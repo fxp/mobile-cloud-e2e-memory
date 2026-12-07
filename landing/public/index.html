@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f5ef" />
+    <meta
+      name="description"
+      content="MemoryKit 让用户按记忆类别和 Agent 授权读写。一次授权，游记里记下的出行习惯，在下一个行程中自然被用上。加密存储，随时撤销。"
+    />
+    <title>MemoryKit — 让你的记忆，连接每一次帮助</title>
+    <link rel="canonical" href="https://memkit.xiaopingfeng.com/" />
+    <meta
+      property="og:title"
+      content="MemoryKit — 让你的记忆，连接每一次帮助"
+    />
+    <meta
+      property="og:description"
+      content="游记里记下的习惯，下一次行程自然用上。按类别授权，让不同 Agent 在你的允许下共享记忆。"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://memkit.xiaopingfeng.com/" />
+    <meta
+      property="og:image"
+      content="https://memkit.xiaopingfeng.com/media/recall.jpg"
+    />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/script.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到正文</a>
+    <header class="navigation">
+      <a class="brand" href="/" aria-label="MemoryKit 首页"
+        ><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span
+        >MemoryKit</a
+      >
+      <nav aria-label="主导航">
+        <a href="#how">工作方式</a>
+        <a href="#demo">真机演示</a>
+        <a
+          class="code-link"
+          href="https://github.com/fxp/mobile-cloud-e2e-memory"
+          target="_blank"
+          rel="noopener"
+          >GitHub <span aria-hidden="true">↗</span></a
+        >
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">
+            <span class="small-dot"></span> 由你掌控的 Agent 记忆
+          </p>
+          <h1 id="hero-title">
+            懂你的事，<br />让下一个助手<br /><em>也能记得。</em>
+          </h1>
+          <p class="hero-description">
+            写过的游记里，有你的旅行习惯。<br />下一次规划行程，助手可以在你的允许下，<br
+              class="desktop-break"
+            />接着这些理解，继续帮你。
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="#demo"
+              ><span class="play-symbol" aria-hidden="true">▶</span>
+              观看真实使用过程</a
+            >
+            <a
+              class="text-link"
+              href="https://github.com/fxp/mobile-cloud-e2e-memory/tree/main/docs"
+              target="_blank"
+              rel="noopener"
+              >了解如何接入 <span aria-hidden="true">↗</span></a
+            >
+          </div>
+          <div class="principles" aria-label="产品能力">
+            <span>按类别授权</span><span>记忆加密保存</span
+            ><span>随时撤销</span>
+          </div>
+          <div class="hero-note">
+            <span class="note-line"></span>
+            <p>一次授权，融入日常。<br />记忆在你允许的助手之间流动。</p>
+          </div>
+        </div>
+        <div class="demo-column" id="demo">
+          <div class="demo-heading">
+            <span class="live-dot"></span><span>从一篇游记，到下一次出行</span
+            ><span class="duration">01:11</span>
+          </div>
+          <div class="video-surround">
+            <span class="orbit orbit-one" aria-hidden="true"></span
+            ><span class="orbit orbit-two" aria-hidden="true"></span>
+            <div class="phone">
+              <video
+                id="demo-video"
+                controls
+                playsinline
+                preload="metadata"
+                poster="/media/recall.jpg"
+                aria-label="努比亚真机演示，游记手帐写入偏好，周末路书自动召回，手机撤销后生效"
+              >
+                <source src="/media/travel-story.mp4" type="video/mp4" />
+                你的浏览器暂不支持视频播放。<a href="/media/travel-story.mp4"
+                  >打开演示视频</a
+                >。
+              </video>
+            </div>
+            <span class="side-label" aria-hidden="true"
+              >YOUR MEMORY. YOUR PERMISSION.</span
+            >
+          </div>
+          <p class="video-caption">
+            努比亚 Android 真机实录 · 约 71 秒 · 无旁白
+          </p>
+          <div class="chapters" aria-label="跳转到演示步骤">
+            <button type="button" data-time="5">
+              <span>00:05</span>首次授权
+            </button>
+            <button type="button" data-time="19">
+              <span>00:19</span>自动记下
+            </button>
+            <button type="button" data-time="41">
+              <span>00:41</span>跨 App 召回
+            </button>
+            <button type="button" data-time="59">
+              <span>00:59</span>手机撤销
+            </button>
+          </div>
+          <p class="sr-only" id="playback-status" role="status"></p>
+        </div>
+      </section>
+
+      <section class="story-section" id="how" aria-labelledby="how-title">
+        <div class="section-heading">
+          <p class="eyebrow">让记忆发生在需要的地方</p>
+          <h2 id="how-title">先把事情做好，<br />记忆自然接上。</h2>
+          <p>
+            用户使用熟悉的 App。MemoryKit 在背后连接记忆，<br />在需要权限的时刻，才把选择交回你手上。
+          </p>
+        </div>
+        <div class="story-cards">
+          <article class="story-card journal">
+            <div class="app-heading">
+              <span class="app-icon journal-icon" aria-hidden="true">记</span>
+              <div>
+                <h3>游记手帐</h3>
+                <p>写下旅途，也留下习惯</p>
+              </div>
+              <span class="role">写入助手</span>
+            </div>
+            <blockquote>
+              “周六去了杭州，沿苏堤慢慢散步。<br />我通常优先坐高铁，喜欢靠窗，<br />上午十一点以后出发。”
+            </blockquote>
+            <p>
+              点击「整理成游记」。首次允许保存出行偏好后，后续整理会自动记下文中明确表达的旅行习惯。
+            </p>
+            <div class="card-foot">
+              <span class="subtle-dot"></span>
+              整篇游记保存在手机，类别记忆加密保存
+            </div>
+          </article>
+          <article class="story-card planner">
+            <div class="app-heading">
+              <span class="app-icon planner-icon" aria-hidden="true">行</span>
+              <div>
+                <h3>周末路书</h3>
+                <p>一份更合心意的行程</p>
+              </div>
+              <span class="role">读取助手</span>
+            </div>
+            <blockquote>“请帮我规划<br />杭州周末一日游。”</blockquote>
+            <p>
+              在一个新的规划会话里，助手获准后自行召回出行习惯，把高铁、靠窗和较晚出发的偏好带入交通安排。
+            </p>
+            <div class="card-foot">
+              <span class="subtle-dot"></span> 不用再向另一个助手重复介绍自己
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="permission-section" aria-labelledby="permission-title">
+        <div class="permission-intro">
+          <p class="eyebrow">借鉴 HealthKit 的授权方式</p>
+          <h2 id="permission-title">记忆属于你，<br />决定也属于你。</h2>
+          <a
+            class="text-link"
+            href="https://github.com/fxp/mobile-cloud-e2e-memory/blob/main/docs/MEMORYKIT.md"
+            target="_blank"
+            rel="noopener"
+            >阅读授权模型 <span aria-hidden="true">↗</span></a
+          >
+        </div>
+        <div class="permission-details">
+          <article>
+            <h3>按类别，按助手，分别允许</h3>
+            <p>
+              可以让游记助手只写入「出行偏好」，让行程助手只读取。权限不必覆盖其他记忆类别。
+            </p>
+          </article>
+          <article>
+            <h3>首次确认，之后自然使用</h3>
+            <p>
+              授权仍有效时，日常保存和规划直接完成。权限缺失或过期时，App
+              再解释用途，邀请你确认。
+            </p>
+          </article>
+          <article>
+            <h3>随时撤销，下次访问即生效</h3>
+            <p>
+              在手机关闭读取权限后，原会话和新会话的下一次读取都会被拒绝。已交付给助手的内容无法远程收回。
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="details-section" aria-labelledby="details-title">
+        <h2 id="details-title">关于这个演示</h2>
+        <div class="details-grid">
+          <div>
+            <h3>真实设备，真实共享</h3>
+            <p>
+              两个 Android App 连接北京移动云上的 Agent
+              A、B。录像展示真实授权、写入、召回和撤销。两次写入和两次新会话规划，每名助手各只申请一次授权。
+            </p>
+          </div>
+          <div>
+            <h3>加密存储与运行边界</h3>
+            <p>
+              MemoryKit 存储服务保存密文。手机与对应 Agent
+              之间另有应用层加密。获准的 Agent 在运行时处理正文，云端 Agent
+              的运行环境属于信任边界。
+            </p>
+          </div>
+          <div>
+            <h3>当前是参考实现</h3>
+            <p>
+              游记整理保留原文并分段，出行习惯通过规则提取，景点路线使用内置建议。开发者可在同一授权接口下接入自己的
+              Agent 和模型。
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="closing">
+        <div>
+          <p class="eyebrow">BUILD WITH MEMORYKIT</p>
+          <h2>让下一次帮助，<br />从已经懂你开始。</h2>
+        </div>
+        <a
+          class="button primary"
+          href="https://github.com/fxp/mobile-cloud-e2e-memory"
+          target="_blank"
+          rel="noopener"
+          >探索开源项目 <span aria-hidden="true">↗</span></a
+        >
+      </section>
+    </main>
+    <footer>
+      <a class="brand footer-brand" href="/">MemoryKit</a>
+      <p>用户掌控的共享记忆服务</p>
+      <a
+        href="https://github.com/fxp/mobile-cloud-e2e-memory"
+        target="_blank"
+        rel="noopener"
+        >GitHub ↗</a
+      >
+    </footer>
+  </body>
+</html>
