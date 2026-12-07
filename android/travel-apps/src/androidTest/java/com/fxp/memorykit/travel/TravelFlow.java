@@ -60,7 +60,9 @@ public final class TravelFlow extends Instrumentation {
             AccessibilityNodeInfo n, String pkg, String label, Boolean checked) {
         if (n == null) return null;
         if (pkg.contentEquals(n.getPackageName() == null ? "" : n.getPackageName())
-                && (label.equals(String.valueOf(n.getText()))
+                && ((label.startsWith("contains:")
+                                ? String.valueOf(n.getText()).contains(label.substring(9))
+                                : label.equals(String.valueOf(n.getText())))
                         || label.equals(String.valueOf(n.getContentDescription())))
                 && (!label.equals("旅途随记")
                         || "android.widget.EditText".contentEquals(n.getClassName()))
@@ -183,16 +185,13 @@ public final class TravelFlow extends Instrumentation {
             wait(A, "说说这次旅行", null);
             mark("start");
             AccessibilityNodeInfo editor = wait(A, "旅途随记", null);
-            String spoken = "今天去了杭州，沿苏堤慢慢散步，看见湖面的小船。我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。";
-            File recognized = new File(getTargetContext().getCacheDir(), "recognized.txt");
-            if (recognized.isFile())
-                spoken = new String(java.nio.file.Files.readAllBytes(recognized.toPath()), "UTF-8");
+            String journal = "今天去了杭州，沿苏堤慢慢散步，看见湖面的小船。我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。";
             Bundle input = new Bundle();
             input.putCharSequence(
-                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, spoken);
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, journal);
             if (!editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
                 throw new AssertionError("Editor unavailable");
-            mark("transcribed");
+            mark("typed");
             if ("microphone".equals(phase)) {
                 ui.grantRuntimePermission(A, "android.permission.RECORD_AUDIO");
                 input.putCharSequence(
@@ -255,10 +254,12 @@ public final class TravelFlow extends Instrumentation {
             consent(B, "前往授权", "读取");
             wait(B, "参考你的出行习惯", null);
             wait(B, "分享行程", null);
+            wait(B, "contains:首日最早 11:00 出发（出行偏好）", null);
             mark("recalled");
             Thread.sleep(1800);
             tap(B, "生成我的行程");
             wait(B, "分享行程", null);
+            wait(B, "contains:首日最早 11:00 出发（出行偏好）", null);
             mark("second-plan");
             tap(B, "隐私与记忆权限");
             tap(KIT, "出行偏好");

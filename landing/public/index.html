@@ -87,7 +87,7 @@
         <div class="demo-column" id="demo">
           <div class="demo-heading">
             <span class="live-dot"></span><span>从一篇游记，到下一次出行</span
-            ><span class="duration">01:27</span>
+            ><span class="duration">01:46</span>
           </div>
           <div class="video-surround">
             <span class="orbit orbit-one" aria-hidden="true"></span
@@ -98,15 +98,15 @@
                 controls
                 playsinline
                 preload="metadata"
-                poster="/media/recall.jpg"
+                poster="/media/recall.jpg?v=text-time-20261207"
                 aria-label="努比亚真机演示，游记手帐写入偏好，周末路书自动召回，手机撤销后生效"
               >
                 <source
-                  src="/media/travel-story.mp4?v=steps-20261207"
+                  src="/media/travel-story.mp4?v=text-time-20261207"
                   type="video/mp4"
                 />
                 你的浏览器暂不支持视频播放。<a
-                  href="/media/travel-story.mp4?v=steps-20261207"
+                  href="/media/travel-story.mp4?v=text-time-20261207"
                   >打开演示视频</a
                 >。
               </video>
@@ -116,20 +116,20 @@
             >
           </div>
           <p class="video-caption">
-            努比亚 Android 真机实录 · 约 87 秒 · 含步骤说明 · 无旁白
+            努比亚 Android 真机实录 · 约 106 秒 · 含步骤说明 · 无旁白
           </p>
           <div class="chapters" aria-label="跳转到演示步骤">
-            <button type="button" data-time="7">
-              <span>00:07</span>首次授权
+            <button type="button" data-time="12.427">
+              <span>00:12</span>首次授权
             </button>
-            <button type="button" data-time="25">
-              <span>00:25</span>自动记下
+            <button type="button" data-time="28.657">
+              <span>00:28</span>自动记下
             </button>
-            <button type="button" data-time="48">
-              <span>00:48</span>跨 App 召回
+            <button type="button" data-time="45.519">
+              <span>00:45</span>跨 App 召回
             </button>
-            <button type="button" data-time="63">
-              <span>01:03</span>手机撤销
+            <button type="button" data-time="87.148">
+              <span>01:27</span>手机撤销
             </button>
           </div>
           <p class="sr-only" id="playback-status" role="status"></p>
@@ -158,7 +158,7 @@
               “周六去了杭州，沿苏堤慢慢散步。<br />我通常优先坐高铁，喜欢靠窗，<br />上午十一点以后出发。”
             </blockquote>
             <p>
-              点击「整理成游记」。首次允许保存出行偏好后，后续整理会自动记下文中明确表达的旅行习惯。
+              点击「帮我写成随记」。模型整理标题和正文，保存时自动记下明确的出行习惯；有效授权下不必重复确认。
             </p>
             <div class="card-foot">
               <span class="subtle-dot"></span>
@@ -174,9 +174,11 @@
               </div>
               <span class="role">读取助手</span>
             </div>
-            <blockquote>“请帮我规划<br />杭州周末一日游。”</blockquote>
+            <blockquote>
+              “请帮我规划<br />周末带父母去杭州两天，别太赶。”
+            </blockquote>
             <p>
-              在一个新的规划会话里，助手获准后自行召回出行习惯，把高铁、靠窗和较晚出发的偏好带入交通安排。
+              在新的规划会话里，助手获准后自行召回出行习惯。模型提供活动建议，服务端按明确偏好生成首日不早于十一点出发的时间表。
             </p>
             <div class="card-foot">
               <span class="subtle-dot"></span> 不用再向另一个助手重复介绍自己
@@ -311,8 +313,8 @@
           <div>
             <h3>当前是参考实现</h3>
             <p>
-              当前 App 支持本机中文口述、BigModel
-              随记整理和按自由需求生成行程。录像展示前一版的授权与共享流程，出行习惯仍从用户原话中提取。
+              游记与行程由 BigModel
+              生成。本轮录像使用文字输入，首日出发时间由服务端按明确偏好安排；出行习惯只从用户原话中提取。
             </p>
           </div>
         </div>
