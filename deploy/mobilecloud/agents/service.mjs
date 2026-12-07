@@ -28,7 +28,7 @@ const env = {
 };
 
 // Only fixed operation names, response status and session mode may enter the journal.
-const operations = new Set(['/authorize', '/remember', '/plan', '/session/close']);
+const operations = new Set(['/authorize', '/remember', '/journal', '/plan', '/session/close']);
 const mobile = mobileEndpoint(env, JSON.parse(credential('mobile.json')), path.join(process.env.STATE_DIRECTORY, 'replay.sqlite'), agent);
 operations.add('/mobile');
 const maxBodyBytes = 512 * 1024;

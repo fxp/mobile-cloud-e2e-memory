@@ -1,12 +1,15 @@
 package com.fxp.memorykit.travel;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.*;
@@ -21,14 +24,14 @@ import java.util.concurrent.Executors;
 
 public final class TravelActivity extends Activity {
     private static final int CONSENT = 18;
-    private static final String[] MODES = {"高铁", "飞机"},
-            SEATS = {"靠窗", "过道"},
-            TIMES = {"九点", "十点", "十一点"};
+
     private static final String[] CITIES = {"杭州", "苏州"};
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private MobileAgent agent;
     private boolean writer, busy, visible, recheck, planned;
-    private int mode, seat, hour = 1, city;
+    private int city;
+    private String draft = "", article = "", resumePath, resumeBody;
+    private boolean needsConsent, offering;
     private String notice = "", recalled = "", pending, session;
     private int accent, ink, paper, tint, muted;
     private LinearLayout page;
@@ -60,10 +63,13 @@ public final class TravelActivity extends Activity {
                         /* A request reports an unavailable enrollment. */
                     }
                 });
+        draft = getPreferences(0).getString("draft", "");
+        article = getPreferences(0).getString("article", "");
         if (state != null) {
-            mode = state.getInt("mode");
-            seat = state.getInt("seat");
-            hour = state.getInt("hour", 1);
+            resumePath = state.getString("resumePath");
+            resumeBody = state.getString("resumeBody");
+            draft = state.getString("draft", draft);
+            article = state.getString("article", article);
             city = state.getInt("city");
             pending = state.getString("pending");
         }
@@ -97,9 +103,10 @@ public final class TravelActivity extends Activity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("pending", pending);
-        state.putInt("mode", mode);
-        state.putInt("seat", seat);
-        state.putInt("hour", hour);
+        state.putString("draft", draft);
+        state.putString("article", article);
+        state.putString("resumePath", resumePath);
+        state.putString("resumeBody", resumeBody);
         state.putInt("city", city);
     }
 
@@ -107,7 +114,7 @@ public final class TravelActivity extends Activity {
     protected void onResume() {
         super.onResume();
         visible = true;
-        if (recheck && !busy && session != null) {
+        if (recheck && !busy && session != null && pending == null) {
             recheck = false;
             plan(false);
         }
@@ -215,7 +222,7 @@ public final class TravelActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(19), dp(13), dp(19), dp(18));
         scroll.addView(page);
-        text(page, writer ? "行囊手记   /   AGENT A" : "周末路书   /   AGENT B", 15, accent, true);
+        text(page, writer ? "游记手帐" : "周末路书", 17, accent, true);
         gap(page, 13);
         if (writer) journal();
         else planner();
@@ -225,12 +232,15 @@ public final class TravelActivity extends Activity {
             status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             gap(page, 12);
         }
-        button(page, writer ? "授权写入出行偏好" : "授权读取出行偏好", false, this::authorize);
-        if (!writer) {
+        if (needsConsent) {
+            button(page, "设置出行偏好权限", false, this::offerConsent);
+            gap(page, 9);
+        }
+        {
             gap(page, 9);
             button(
                     page,
-                    "管理 MemoryKit 授权",
+                    "隐私与记忆权限",
                     false,
                     () -> {
                         try {
@@ -248,29 +258,83 @@ public final class TravelActivity extends Activity {
         scroll.post(() -> scroll.scrollTo(0, pos));
     }
 
-    private String preference() {
-        return "出行优先坐" + MODES[mode] + "，选" + SEATS[seat] + "座，上午" + TIMES[hour] + "以后出发。";
+    private void journal() {
+        text(page, "把旅途写成故事", 31, ink, true);
+        gap(page, 4);
+        text(page, "记下去过的地方、沿途的小事，还有下次想延续的习惯。", 15, muted, false);
+        gap(page, 16);
+        if (!article.isEmpty()) {
+            LinearLayout story = stack(page, Color.WHITE, 16);
+            text(story, "我的旅行片段", 21, ink, true);
+            gap(story, 10);
+            text(story, article, 17, ink, false);
+            gap(page, 14);
+        }
+        LinearLayout writing = stack(page, Color.WHITE, 14);
+        text(writing, "旅途随记", 14, muted, true);
+        EditText editor = new EditText(this);
+        editor.setContentDescription("旅途随记");
+        editor.setHint("例如：周六去了杭州，沿苏堤慢慢散步。我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。");
+        editor.setTextSize(17);
+        editor.setTextColor(ink);
+        editor.setGravity(android.view.Gravity.TOP);
+        editor.setMinLines(4);
+        editor.setMaxLines(7);
+        editor.setText(draft);
+        editor.setEnabled(!busy);
+        editor.addTextChangedListener(
+                new TextWatcher() {
+                    public void beforeTextChanged(
+                            CharSequence s, int start, int count, int after) {}
+
+                    public void onTextChanged(CharSequence s, int start, int before, int count) {
+                        draft = s.toString();
+                    }
+
+                    public void afterTextChanged(Editable e) {}
+                });
+        writing.addView(editor, new LinearLayout.LayoutParams(-1, -2));
+        gap(page, 12);
+        button(page, busy ? "正在整理…" : "整理成游记", true, this::saveJournal);
     }
 
-    private void journal() {
-        text(page, "我的出行偏好", 31, ink, true);
-        gap(page, 3);
-        text(page, "为下次出行记下常用的交通、座位和出发时间。", 15, muted, false);
-        gap(page, 16);
-        LinearLayout ticket = stack(page, Color.WHITE, 16);
-        options(ticket, "交通方式", MODES, mode, i -> mode = i);
-        gap(ticket, 11);
-        options(ticket, "座位", SEATS, seat, i -> seat = i);
-        gap(ticket, 11);
-        options(ticket, "最早出发时间", TIMES, hour, i -> hour = i);
-        gap(page, 12);
-        text(page, preference(), 16, ink, false);
-        gap(page, 11);
-        button(
-                page,
-                busy ? "正在连接…" : "保存到 MemoryKit",
-                true,
-                () -> run("/remember", json("preference", preference()), null));
+    private void saveJournal() {
+        if (draft.trim().isEmpty()) {
+            notice = "先写下几个旅行片段吧。";
+            draw();
+            return;
+        }
+        if (draft.length() > 12000) {
+            notice = "请把这篇随记控制在一万二千字以内。";
+            draw();
+            return;
+        }
+        ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(scroll.getWindowToken(), 0);
+        // Preserve the author's words. Local paragraphs are retained independently of sharing.
+        article = draft.trim().replaceAll("[\\t ]*\\n[\\t ]*", "\n\n");
+        getPreferences(0).edit().putString("draft", draft).putString("article", article).apply();
+        run("/journal", json("journal", article), null);
+    }
+
+    private void offerConsent() {
+        if (offering || isFinishing()) return;
+        offering = true;
+        new AlertDialog.Builder(this)
+                .setTitle(writer ? "让下次旅行更懂你" : "按你的习惯安排这次出行")
+                .setMessage(
+                        writer
+                                ? "允许游记助手把文中明确表达的出行习惯记下来？整篇游记保留在本机。首次授权后，后续整理游记可自动更新出行偏好，你随时可以撤销。"
+                                : "允许行程助手使用你已记下的出行偏好？首次授权后，后续行程会自动参考这些习惯，你随时可以撤销。")
+                .setPositiveButton("前往授权", (d, which) -> authorize())
+                .setNegativeButton(
+                        "暂时不用",
+                        (d, which) -> {
+                            notice = writer ? "游记已保存在本机。" : "可稍后在隐私与记忆权限中设置。";
+                            draw();
+                        })
+                .setOnDismissListener(d -> offering = false)
+                .show();
     }
 
     private void planner() {
@@ -303,10 +367,10 @@ public final class TravelActivity extends Activity {
                     15,
                     ink,
                     false);
-            text(route, recalled.isEmpty() ? "本次未找到出行偏好" : "出行偏好来自 MemoryKit", 13, accent, false);
+            text(route, recalled.isEmpty() ? "本次未找到出行偏好" : "已参考你以往的出行习惯", 13, accent, false);
             gap(page, 12);
         }
-        button(page, busy ? "正在规划…" : "新建行程并规划", true, () -> plan(true));
+        button(page, busy ? "正在规划…" : "生成我的行程", true, () -> plan(true));
         if (session != null) {
             gap(page, 8);
             button(page, "更新当前行程", false, () -> plan(false));
@@ -324,7 +388,8 @@ public final class TravelActivity extends Activity {
     }
 
     private void authorize() {
-        JSONObject body = json("purpose", writer ? "为下一次旅行保存交通和座位偏好" : "根据你的出行偏好规划周末一日游");
+        JSONObject body =
+                json("purpose", writer ? "从游记中记住明确表达的出行习惯，用于下次旅行" : "参考已保存的出行习惯，安排本次周末行程");
         try {
             body.put("operations", new JSONArray().put(writer ? "write" : "read"));
         } catch (org.json.JSONException e) {
@@ -375,7 +440,7 @@ public final class TravelActivity extends Activity {
                                 if (isDestroyed() || isFinishing()) return;
                                 busy = false;
                                 if (result == null) notice = "连接失败，请检查网络或设备登记后再试。";
-                                else handle(path, handle, result);
+                                else handle(path, input, handle, result);
                                 draw();
                                 if (visible && recheck && session != null && !busy) {
                                     recheck = false;
@@ -385,13 +450,17 @@ public final class TravelActivity extends Activity {
                 });
     }
 
-    private void handle(String path, String handle, JSONObject reply) {
+    private void handle(String path, JSONObject input, String handle, JSONObject reply) {
         int code = reply.optInt("status");
         JSONObject data = reply.optJSONObject("body");
         if (code == 403) {
             planned = false;
             recalled = "";
-            notice = writer ? "尚无写入权限，请先授权。" : "无法读取出行偏好。请在 MemoryKit 中授权后再规划。";
+            notice = writer ? "游记已保存在本机，出行偏好尚未同步。" : "出行偏好不可用，请重新设置权限。";
+            resumePath = path;
+            resumeBody = input.toString();
+            needsConsent = true;
+            if (handle == null) offerConsent();
             return;
         }
         if (code == 401 && handle != null) {
@@ -410,8 +479,10 @@ public final class TravelActivity extends Activity {
             } catch (ActivityNotFoundException e) {
                 notice = "请先安装 MemoryKit";
             }
-        } else if (path.equals("/remember")) {
-            notice = "已存入 MemoryKit · 出行偏好";
+        } else if (path.equals("/journal")) {
+            needsConsent = false;
+            notice = data.optBoolean("remembered") ? "游记已保存 · 下次出行会记得你的习惯" : "游记已保存";
+
         } else {
             if (handle == null && !"fresh".equals(reply.optString("mode"))) {
                 notice = "新会话未建立，请重试。";
@@ -422,6 +493,7 @@ public final class TravelActivity extends Activity {
                 recheck = session != null;
                 return;
             }
+            needsConsent = false;
             planned = true;
             recalled = data.optString("preference");
             notice = "";
@@ -434,7 +506,20 @@ public final class TravelActivity extends Activity {
         if (request != CONSENT) return;
         String verdict = MemoryKit.decision(pending, code, data);
         pending = null;
-        notice = "approved".equals(verdict) ? "已获准" + (writer ? "写入" : "读取") + "出行偏好" : "本次未获授权";
-        draw();
+        if ("approved".equals(verdict) && resumePath != null && resumeBody != null) {
+            String path = resumePath, body = resumeBody;
+            resumePath = null;
+            resumeBody = null;
+            needsConsent = false;
+            try {
+                run(path, new JSONObject(body), null);
+            } catch (org.json.JSONException e) {
+                notice = "请重新提交这次操作。";
+                draw();
+            }
+        } else {
+            notice = writer ? "游记已保存在本机。" : "本次未使用出行偏好。";
+            draw();
+        }
     }
 }

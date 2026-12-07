@@ -60,6 +60,8 @@ public final class TravelFlow extends Instrumentation {
         if (pkg.contentEquals(n.getPackageName() == null ? "" : n.getPackageName())
                 && (label.equals(String.valueOf(n.getText()))
                         || label.equals(String.valueOf(n.getContentDescription())))
+                && (!label.equals("旅途随记")
+                        || "android.widget.EditText".contentEquals(n.getClassName()))
                 && n.isEnabled()
                 && (checked == null || n.isChecked() == checked)) return n;
         for (int i = 0; i < n.getChildCount(); i++) {
@@ -127,7 +129,7 @@ public final class TravelFlow extends Instrumentation {
         mark(pkg.equals(A) ? "a-selected" : "b-selected");
         Thread.sleep(1100);
         tap(KIT, "允许所选权限");
-        wait(pkg, "已获准" + op + "出行偏好", null);
+        wait(pkg, pkg.equals(A) ? "把旅途写成故事" : "周末一日游", null);
         Thread.sleep(950);
     }
 
@@ -144,54 +146,60 @@ public final class TravelFlow extends Instrumentation {
                 file.write(new byte[0]);
             }
             open(A);
-            wait(A, "我的出行偏好", null);
+            wait(A, "把旅途写成故事", null);
             mark("start");
-            Thread.sleep(1700);
-            tap(A, "十一点");
-            wait(A, "出行优先坐高铁，选靠窗座，上午十一点以后出发。", null);
-            mark("preference");
-            tap(A, "保存到 MemoryKit");
-            wait(A, "尚无写入权限，请先授权。", null);
-            mark("a-denied");
-            consent(A, "授权写入出行偏好", "写入");
-            tap(A, "保存到 MemoryKit");
-            wait(A, "已存入 MemoryKit · 出行偏好", null);
+            AccessibilityNodeInfo editor = wait(A, "旅途随记", null);
+            Bundle content = new Bundle();
+            content.putCharSequence(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                    "周六去了杭州，沿苏堤慢慢散步。\n我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。");
+            if (!editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, content))
+                throw new AssertionError("Editor unavailable");
+            mark("journal");
+            tap(A, "整理成游记");
+            wait(A, "让下次旅行更懂你", null);
+            mark("first-use");
+            Thread.sleep(1000);
+            consent(A, "前往授权", "写入");
+            wait(A, "游记已保存 · 下次出行会记得你的习惯", null);
             mark("written");
-            Thread.sleep(2500);
+            tap(A, "整理成游记");
+            wait(A, "游记已保存 · 下次出行会记得你的习惯", null);
+            mark("second-write");
+            Thread.sleep(1200);
             open(B);
             wait(B, "周末一日游", null);
             mark("planner");
-            Thread.sleep(1600);
-            tap(B, "新建行程并规划");
-            wait(B, "无法读取出行偏好。请在 MemoryKit 中授权后再规划。", null);
-            mark("b-denied");
-            consent(B, "授权读取出行偏好", "读取");
-            tap(B, "新建行程并规划");
-            wait(B, "出行优先坐高铁，选靠窗座，上午十一点以后出发。", null);
+            tap(B, "生成我的行程");
+            wait(B, "按你的习惯安排这次出行", null);
+            consent(B, "前往授权", "读取");
             wait(B, "杭州 · 一日路线", null);
-            wait(B, "出行偏好来自 MemoryKit", null);
+            wait(B, "我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。", null);
             mark("recalled");
-            Thread.sleep(3500);
-            tap(B, "管理 MemoryKit 授权");
+            Thread.sleep(2500);
+            tap(B, "生成我的行程");
+            wait(B, "杭州 · 一日路线", null);
+            mark("second-plan");
+            Thread.sleep(1600);
+            tap(B, "隐私与记忆权限");
             tap(KIT, "出行偏好");
             wait(KIT, "Agent A 写入 出行偏好", true);
             wait(KIT, "Agent B 读取 出行偏好", true);
             mark("grants");
-            Thread.sleep(1300);
             tap(KIT, "Agent B 读取 出行偏好");
             wait(KIT, "已关闭 Agent B 读取「出行偏好」", null);
-            wait(KIT, "Agent B 读取 出行偏好", false);
             mark("revoked");
-            Thread.sleep(1500);
+            Thread.sleep(1200);
             shell("input -d " + display + " keyevent KEYCODE_BACK");
-            Thread.sleep(600);
+            Thread.sleep(500);
             shell("input -d " + display + " keyevent KEYCODE_BACK");
-            wait(B, "无法读取出行偏好。请在 MemoryKit 中授权后再规划。", null);
+            wait(B, "出行偏好不可用，请重新设置权限。", null);
             mark("resumed-denied");
-            tap(B, "新建行程并规划");
-            wait(B, "无法读取出行偏好。请在 MemoryKit 中授权后再规划。", null);
+            tap(B, "生成我的行程");
+            wait(B, "按你的习惯安排这次出行", null);
             mark("fresh-denied");
-            Thread.sleep(2300);
+            tap(B, "暂时不用");
+            Thread.sleep(1800);
             mark("end");
             result.putString("result", "PASS");
             finish(-1, result);

@@ -30,7 +30,7 @@ export function mobileEndpoint(env, clients, database, worker) {
       if (!remember.run(packet.id, packet.iv, payload.time + lifetime).changes) return denied();
     } catch { return denied(); }
     // The existing Agent checks its role, current Vault grants and session on every operation.
-    const paths = role === 'agent-a' ? ['/authorize','/remember'] : ['/authorize','/plan','/session/close'];
+    const paths = role === 'agent-a' ? ['/authorize','/remember','/journal'] : ['/authorize','/plan','/session/close'];
     if (!paths.includes(payload.path)) return denied();
     const headers = { Authorization: 'Bearer ' + env.INVOKE_KEY, 'Content-Type': 'application/json' };
     if (payload.session) headers['X-Agent-Session'] = payload.session;

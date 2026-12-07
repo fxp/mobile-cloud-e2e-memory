@@ -54,6 +54,20 @@ async function perform(env, path, input, token) {
     return vault(env, '/v1/mk/requests', token, { type, purpose: input.purpose, operations: input.operations });
   }
   if (path === '/session/close') return vault(env, '/v1/auth/logout', token, {});
+  if (path === '/journal') {
+    if (typeof input.journal !== 'string' || !input.journal.trim() || input.journal.length > 12000)
+      fail(400, 'INVALID_JOURNAL');
+    // Extract explicit habits only. A past journey alone does not establish a preference.
+    const habits = input.journal.split(/[。！？\n]/).map(s => s.trim()).filter(s =>
+      /(?:我(?:通常|总是|一般|喜欢|偏爱|习惯)|以后.*(?:想|要|选)|下次.*(?:还是|想|要)|优先)/.test(s)
+      && /高铁|飞机|靠窗|过道|出发/.test(s)
+      && !/不喜欢|不想|不再|不要/.test(s));
+    if (!habits.length) return { remembered: false };
+    const preference = habits.join('。') + '。';
+    const record = envelope.seal(type, preference, env.CONTENT_KEY);
+    const stored = await vault(env, memories, token, record);
+    return { id: stored.id, remembered: true };
+  }
   if (path === '/remember') {
     if (typeof input.preference !== 'string' || !input.preference.trim() || Buffer.byteLength(input.preference) > 65536)
       fail(400, 'INVALID_PREFERENCE');
@@ -80,7 +94,7 @@ export default {
       if (!env.INVOKE_KEY || !timingSafeEqual(digest(req.headers.get('Authorization') || ''), digest('Bearer ' + env.INVOKE_KEY)))
         fail(401, 'UNAUTHORIZED');
       const path = new URL(req.url).pathname;
-      const paths = env.AGENT_ID === 'agent-a' ? ['/authorize', '/remember'] : ['/authorize', '/plan', '/session/close'];
+      const paths = env.AGENT_ID === 'agent-a' ? ['/authorize', '/remember', '/journal'] : ['/authorize', '/plan', '/session/close'];
       if (!paths.includes(path)) fail(404, 'NOT_FOUND');
       if (req.method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED');
       if (!req.headers.get('Content-Type')?.startsWith('application/json')) fail(415, 'JSON_REQUIRED');
@@ -101,7 +115,7 @@ export default {
           result.session = wrapSession(env, token);
           keep = true;
         }
-        return reply(result, path === '/remember' || path === '/authorize' ? 201 : 200);
+        return reply(result, path === '/remember' || path === '/journal' || path === '/authorize' ? 201 : 200);
       } finally {
         if (!handle && !keep) await vault(env, '/v1/auth/logout', token, {});
       }

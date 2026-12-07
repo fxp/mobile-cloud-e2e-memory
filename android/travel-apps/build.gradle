@@ -6,8 +6,8 @@ android {
     defaultConfig {
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
         testInstrumentationRunner 'com.fxp.memorykit.travel.TravelFlow'
     }
     buildFeatures { buildConfig true }
@@ -16,7 +16,7 @@ android {
         writer {
             dimension 'role'
             applicationId 'com.fxp.memorykit.travel.journal'
-            resValue 'string', 'app_name', '行囊手记'
+            resValue 'string', 'app_name', '游记手帐'
             resValue 'string', 'role', 'agent-a'
         }
         planner {

@@ -2,7 +2,7 @@
 
 MemoryKit 让用户决定哪个 Agent 可以读写哪一类记忆。仓库提供 Web 和 Android 授权中心、Agent 接入示例，以及分别在设备和云端管理密钥的参考实现。用自带的两个出行助手就能试用授权、跨会话召回和撤销。
 
-在 Android 手机上体验两款独立的 Agent App，可按[行囊手记与周末路书使用手册](android/travel-apps/README.md)安装和授权。
+在 Android 手机上体验两款独立的 Agent App，可按[游记手帐与周末路书使用手册](android/travel-apps/README.md)安装和授权。
 
 ## 在本机试用
 

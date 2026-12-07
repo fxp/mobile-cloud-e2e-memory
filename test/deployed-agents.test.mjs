@@ -48,6 +48,16 @@ test('deployed travel agents isolate callers, retain only encrypted reader sessi
   assert.equal(sessions.size, 1);
   assert(!session.includes([...sessions.keys()][0]));
   assert.equal((await call(b, '/plan', { task: '行程' }, 'invalid')).status, 401);
+  const diary = '周六去了杭州。沿苏堤慢慢散步。我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。';
+  const beforeDiary = stored;
+  assert.equal((await call(a, '/journal', {journal:'今天坐了飞机，沿途看到了云。'})).status, 201);
+  assert.equal(stored, beforeDiary, 'An event must not become a lasting preference');
+  assert.equal((await call(a, '/journal', {journal:'我不喜欢坐飞机。'})).status, 201);
+  assert.equal(stored, beforeDiary);
+  assert.equal((await call(a, '/journal', {journal:diary})).status, 201);
+  const readDiary = await call(b, '/plan', {task:'杭州一日游',includePreference:true});
+  assert.equal((await readDiary.json()).preference,'我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。');
+  assert.equal((await call(a, '/journal', {journal:diary})).status, 201, 'Existing grant permits another journal without a new request');
   granted = false;
   for (const handle of [session, null]) {
     const denied = await call(b, '/plan', { task: '行程' }, handle);
