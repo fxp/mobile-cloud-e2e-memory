@@ -45,3 +45,15 @@ adb -s "$ANDROID_SERIAL" shell am instrument -w -e display 0 \
 ```
 
 测试在真实界面依次检查授权前拒绝、A 只写、B 只读、新会话召回、手机撤销及两种会话被拒。成功时返回 `result=PASS`。测试操作在 A 写入一条合成记忆，并在最后撤销 B 的读取。自行复跑后，可通过 A 已获授权的删除接口清理本轮记录，再在 MemoryKit 关闭 A 的写入。管理员可从各自的 systemd 日志按 `mobile /remember`、`mobile /plan` 核对来源，不必导出正文。
+
+## 在真机上录制三个 App 的切换
+
+可用支持新建显示区的 scrcpy 在同一台 Android 手机上为演示开一个显示区。这样主屏上的通知和其他应用不会进入录像。下面的命令将原生界面写进本机视频，150 秒后自动停止。
+
+```sh
+scrcpy --serial "$ANDROID_SERIAL" --new-display=900x1800/360 \
+  --no-vd-system-decorations --no-audio --no-playback --time-limit=150 \
+  --record=travel-apps.mp4 --start-app=com.fxp.memorykit.travel.journal
+```
+
+看到 `New display` 后，记下该行的数字 ID。在第二个终端运行上一节的真机测试，把 `-e display 0` 改成这个 ID。授权页也会在同一个显示区打开。只需以首个手记页面为片头、撤销后路书的拒绝提示为片尾裁切即可。设备需要保持能访问三个 HTTPS 服务的网络。
