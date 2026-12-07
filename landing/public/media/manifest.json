@@ -1,0 +1,75 @@
+{
+  "description": "Real Nubia Android text-input scenario. Server-enforced departure time, shared memory and revocation. Eight two-second title cards; synthetic travel text; no voice acceptance claim.",
+  "files": [
+    {
+      "file": "recall.jpg",
+      "sha256": "b6907f009e8f2815011be47f0260b354af9c4df6cdc79a3aed472111571bc685",
+      "bytes": 226666
+    },
+    {
+      "file": "travel-story.mp4",
+      "sha256": "491be7121b3cf4661a61527baa40231813ec36d96c9c50a3b8c3e79962e50e8e",
+      "bytes": 5067765
+    }
+  ],
+  "duration_seconds": 105.566667,
+  "cards": [
+    {
+      "source_time": 0,
+      "output_time": 0,
+      "duration": 2,
+      "title": "输入一段旅途随记",
+      "explanation": "本轮使用文字输入，连接移动云 Agent"
+    },
+    {
+      "source_time": 10.427,
+      "output_time": 12.427,
+      "duration": 2,
+      "title": "第一次保存，先授权",
+      "explanation": "只允许游记助手写入出行偏好"
+    },
+    {
+      "source_time": 24.657,
+      "output_time": 28.657,
+      "duration": 2,
+      "title": "再次保存，不重复授权",
+      "explanation": "从用户原话里自动记下明确习惯"
+    },
+    {
+      "source_time": 25.788,
+      "output_time": 31.788,
+      "duration": 2,
+      "title": "换个助手，规划行程",
+      "explanation": "首次允许行程助手读取出行偏好"
+    },
+    {
+      "source_time": 37.519,
+      "output_time": 45.519,
+      "duration": 2,
+      "title": "新行程，遵守出发时间",
+      "explanation": "服务端保证首日不早于 11:00 出发"
+    },
+    {
+      "source_time": 53.048,
+      "output_time": 63.048,
+      "duration": 2,
+      "title": "再开新会话，仍然遵守",
+      "explanation": "自动召回偏好，无需重复授权"
+    },
+    {
+      "source_time": 75.148,
+      "output_time": 87.148,
+      "duration": 2,
+      "title": "在手机上，撤销读取",
+      "explanation": "到 MemoryKit 关闭这个助手的权限"
+    },
+    {
+      "source_time": 83.726,
+      "output_time": 97.726,
+      "duration": 2,
+      "title": "撤销后，新旧会话被拒",
+      "explanation": "下一次访问立即核验当前授权"
+    }
+  ],
+  "source_sha256": "00521f1f0b74c9dbdcf35e983e690fdb10a319a77dd2ff1130586826c8731619"
+}

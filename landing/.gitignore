@@ -1,0 +1,3 @@
+public/media/*
+!public/media/manifest.json
+.wrangler/

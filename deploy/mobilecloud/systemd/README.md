@@ -64,7 +64,7 @@ for role in agent-a agent-b; do
     test -s "$profile/$role/invoke.key" || exit 1
 done
 set -o pipefail
-COPYFILE_DISABLE=1 tar czf - deploy/mobilecloud/agents/service.mjs \
+COPYFILE_DISABLE=1 tar czf - deploy/mobilecloud/agents/service.mjs deploy/mobilecloud/agents/mobile.mjs deploy/mobilecloud/agents/generate.mjs \
   deploy/cloudflare/agents/worker.mjs lib/cloud-envelope.js \
   deploy/mobilecloud/systemd/memorykit-agent@.service deploy/mobilecloud/systemd/install-agents \
   -C "$profile" agent-a/invoke.key agent-a/pairing.key agent-a/travel.public.pem \

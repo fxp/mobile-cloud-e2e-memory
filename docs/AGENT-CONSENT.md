@@ -1,5 +1,7 @@
 # 从 Agent 打开 MemoryKit，授权出行偏好
 
+需要体验 A 实际保存偏好和 B 在周末行程中召回时，可安装[游记手帐与周末路书](../android/travel-apps/README.md)。
+
 在出行助手里点「打开 MemoryKit 授权」，手机会切换到独立的 MemoryKit App。用户可以看到是哪一个 Agent、要访问哪一类记忆、打算怎样使用，再逐项勾选「读取」或「写入」。确认后回到助手。云端 Agent 也可以生成申请链接，让用户在 Android 手机上打开。
 
 ## 在手机上试用

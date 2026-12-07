@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- 首日行程改为由服务端按明确出发时间生成时间表，当前需求优先于历史偏好；模型夹带时刻、非法时长或跨日溢出会被拒绝。
+
+- 游记手帐和周末路书支持本机离线中文口述。新增 BigModel 随记整理、可编辑标题与正文、本机随记列表、系统分享，以及按自由需求生成个性化行程。
+- 模型生成后的记忆读取再次校验授权，随记习惯仅从用户原始片段提取。
+
+- 游记手帐从旅途随记提取明确的出行习惯，首次授权后在整理游记时自动写入。周末路书在生成行程时自动使用获准的记忆，缺少权限时说明用途并在授权后继续操作。
+
+- 新增 Android 应用「行囊手记」和「周末路书」，可从 App 打开 MemoryKit 申请出行偏好的独立读写权限。周末路书在新行程中自动召回，并在返回已有行程时重新检查访问权限。
+- 移动云 Agent 加入按安装实例认证的加密手机接口，保留既有 Agent API 和记忆信封格式。
+
 - The web owner app, native Android app and example Agent support account sign-in, per-category consent, revocation and activity history.
 - The cloud Vault accepts Agent-encrypted envelopes. Deploy with SQLite on Node.js 24 or on Cloudflare Durable Objects.
 - The travel Vault uses the macOS Keychain and can delegate itinerary selection to the device.

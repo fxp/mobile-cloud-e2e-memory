@@ -1,3 +1,5 @@
+import { mobileEndpoint } from './mobile.mjs';
+import { textGenerator } from './generate.mjs';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -9,12 +11,16 @@ const ports = { 'agent-a': 18791, 'agent-b': 18792 };
 if (!Object.hasOwn(ports, role)) throw new Error('Expected agent-a or agent-b');
 const credential = name => readFileSync(path.join(process.env.CREDENTIALS_DIRECTORY, name), 'utf8').trim();
 const revision = createHash('sha256').update(role);
-for (const file of ['./service.mjs', '../../cloudflare/agents/worker.mjs', '../../../lib/cloud-envelope.js']) {
+for (const file of ['./service.mjs', './mobile.mjs', './generate.mjs', '../../cloudflare/agents/worker.mjs', '../../../lib/cloud-envelope.js']) {
   revision.update(readFileSync(new URL(file, import.meta.url)));
 }
 
+const modelKeyFile = path.join(process.env.CREDENTIALS_DIRECTORY, 'model.key');
+let modelKey;
+try { modelKey = readFileSync(modelKeyFile, 'utf8').trim(); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const vaultOrigin = 'http://127.0.0.1:18789';
 const env = {
+  ...(modelKey && { GENERATE: textGenerator(modelKey, process.env.MEMORYKIT_TEXT_MODEL || 'glm-4.7-flash') }),
   AGENT_ID: role, VERSION: { id: revision.digest('hex').slice(0, 16) },
   PAIRING_KEY: credential('pairing.key'), INVOKE_KEY: credential('invoke.key'),
   CONTENT_KEY: credential('content.pem'),
@@ -27,7 +33,9 @@ const env = {
 };
 
 // Only fixed operation names, response status and session mode may enter the journal.
-const operations = new Set(['/authorize', '/remember', '/plan', '/session/close']);
+const operations = new Set(['/authorize', '/remember', '/journal', '/compose', '/plan', '/session/close']);
+const mobile = mobileEndpoint(env, JSON.parse(credential('mobile.json')), path.join(process.env.STATE_DIRECTORY, 'replay.sqlite'), agent);
+operations.add('/mobile');
 const maxBodyBytes = 512 * 1024;
 const server = http.createServer(async (input, output) => {
   const operation = operations.has(input.url) ? input.url : 'unknown';
@@ -49,7 +57,16 @@ const server = http.createServer(async (input, output) => {
     const req = new Request('http://agent.internal' + (operation === 'unknown' ? '/unknown' : operation), {
       method: input.method, headers, body: size ? Buffer.concat(chunks) : undefined,
     });
-    const result = await agent.fetch(req, env);
+    let result;
+    if (operation === '/mobile') {
+      let packet;
+      if (input.method === 'POST') {
+        try { packet = await req.json(); } catch { /* Reject malformed envelopes. */ }
+      }
+      result = await mobile(packet);
+    } else {
+      result = await agent.fetch(req, env);
+    }
     output.writeHead(result.status, { ...Object.fromEntries(result.headers), 'X-MemoryKit-Runtime': 'ecs-systemd' });
     output.end(Buffer.from(await result.arrayBuffer()));
     console.log(role, operation, result.status, result.headers.get('X-Agent-Session-Mode') || '-');
@@ -59,6 +76,6 @@ const server = http.createServer(async (input, output) => {
   }
 });
 server.headersTimeout = 10000;
-server.requestTimeout = 30000;
+server.requestTimeout = 60000;
 server.listen(ports[role], '127.0.0.1');
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());

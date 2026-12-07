@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 profile=${1:?Usage: install-agents /run/path-with-agent-profiles}
 base=/opt/memorykit-agents
-files=(deploy/mobilecloud/agents/service.mjs deploy/cloudflare/agents/worker.mjs lib/cloud-envelope.js)
+files=(deploy/mobilecloud/agents/generate.mjs deploy/mobilecloud/agents/mobile.mjs deploy/mobilecloud/agents/service.mjs deploy/cloudflare/agents/worker.mjs lib/cloud-envelope.js)
 unit=deploy/mobilecloud/systemd/memorykit-agent@.service
 test -x /opt/memorykit/runtime/node-24.22.3
 systemctl is-active --quiet memorykit-vault
@@ -38,6 +38,7 @@ for role in agent-a agent-b; do
   fi
   dest=/etc/memorykit-agents/$role
   install -d -m 0700 "$dest"
+  if [[ ! -e "$dest/mobile.json" ]]; then printf '{}\n' > "$dest/mobile.json"; fi
   install -m 0400 "$profile/$role/pairing.key" "$profile/$role/invoke.key" "$dest/"
   pem=travel.public.pem
   if [[ "$role" == agent-b ]]; then pem=travel.private.pem; fi
@@ -46,6 +47,10 @@ done
 ln -sfn "releases/$revision" "$base/.current-next"
 mv -Tf "$base/.current-next" "$base/current"
 install -m 0644 "$unit" /etc/systemd/system/
+if [[ -s /etc/memorykit-agents/model.key ]]; then
+  install -d -m 0755 /etc/systemd/system/memorykit-agent@.service.d
+  printf '%s\n' '[Service]' 'LoadCredential=model.key:/etc/memorykit-agents/model.key' > /etc/systemd/system/memorykit-agent@.service.d/model.conf
+fi
 systemctl daemon-reload
 for role in agent-a agent-b; do
   systemctl enable "memorykit-agent@$role.service"

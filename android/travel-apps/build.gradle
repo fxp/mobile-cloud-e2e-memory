@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.fxp.memorykit.travel'
+    compileSdk 35
+    defaultConfig {
+        minSdk 26
+        targetSdk 35
+        versionCode 3
+        versionName '1.2'
+        testInstrumentationRunner 'com.fxp.memorykit.travel.TravelFlow'
+    }
+    buildFeatures { buildConfig true }
+    flavorDimensions 'role'
+    productFlavors {
+        writer {
+            dimension 'role'
+            applicationId 'com.fxp.memorykit.travel.journal'
+            resValue 'string', 'app_name', '游记手帐'
+            resValue 'string', 'role', 'agent-a'
+        }
+        planner {
+            dimension 'role'
+            applicationId 'com.fxp.memorykit.travel.weekend'
+            resValue 'string', 'app_name', '周末路书'
+            resValue 'string', 'role', 'agent-b'
+        }
+    }
+    productFlavors.configureEach { flavor ->
+        def base = providers.gradleProperty("travel${flavor.name.capitalize()}Url").orElse('').get()
+        if (base && !(base ==~ /https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9_-]+)*/))
+            throw new GradleException('Travel Agent base URL must be HTTPS')
+        resValue 'string', 'agent_url', base
+    }
+}
+dependencies {
+    implementation project(':client')
+    implementation 'com.alphacephei:vosk-android:0.3.75'
+}
+
+tasks.register('prepareSpeechModel', Exec) {
+    commandLine 'python3', file('prepare-speech.py').absolutePath
+    inputs.file file('speech-model.json')
+    outputs.dir file('src/main/assets/model-cn')
+}
+tasks.named('preBuild').configure { dependsOn 'prepareSpeechModel' }
