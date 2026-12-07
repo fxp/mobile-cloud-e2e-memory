@@ -26,3 +26,5 @@ npx wrangler@4.169.1 deploy --config landing/wrangler.jsonc
 ```
 
 Worker 名称为 memkit-product，Custom Domain 为 memkit.xiaopingfeng.com。静态页面和视频均为公开内容。这里展示的录像只含合成出行偏好，页面不接收账号、记忆正文或 Agent 凭据。更换录像时需重新核对公开范围，准备对应封面，并更新媒体校验清单和页面上的时长与跳转时间。
+
+产品特点包含手机号鉴权接入与云端密文模式的端到端加密说明。号码认证的适配接口、真实运营商服务的开通要求及录像使用配对账号的状态在页面就近说明，身份认证与记忆授权分别核验。
