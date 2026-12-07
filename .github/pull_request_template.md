@@ -17,8 +17,7 @@
 ## Tests
 
 - [ ] `npm run check`
-- [ ] `npm test`
-- [ ] `npm run test:mobilecloud`
+- [ ] `npm run test:local` (Node.js 24)
 - [ ] Remote suites (if applicable)
 
 ## Checklist

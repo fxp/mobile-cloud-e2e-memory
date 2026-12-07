@@ -1,20 +1,18 @@
-# 北京 ECS 实例的部署与运维
+# Linux ECS 实例的部署与运维
 
-本部署在 Ubuntu 22.04 amd64 上使用 systemd。Vault 使用单独的 Node 24.22.3、Linux 用户、加密卷和回环端口。Cloudflare 提供公网 HTTPS、VPC Service 和出站隧道，A、B 各自运行在同一台北京 ECS 的独立 systemd 服务中。ECS 上现有的 Node 20 和其他业务可同时运行。
+本部署在 Ubuntu 22.04 amd64 上使用 systemd。Vault 使用单独的 Node 24.22.3、Linux 用户、加密卷和回环端口。Cloudflare 提供公网 HTTPS、VPC Service 和出站隧道，A、B 各自运行在同一台Linux ECS 的独立 systemd 服务中。ECS 上现有的 Node 20 和其他业务可同时运行。
 
 | 组件 | 运行位置及职责 |
 |---|---|
-| 公网授权中心 | `https://memorykit-ecs.xiaopingfeng.com/memorykit/`。入口 Worker 仅将请求转发给固定的 VPC Service。 |
-| Vault | 北京 ECS 的 `memorykit-vault.service`，监听 `127.0.0.1:18789`。此处负责登录、实时授权、审计和 SQLite。 |
+| 公网授权中心 | `https://memorykit-ecs.example.org/memorykit/`。入口 Worker 仅将请求转发给固定的 VPC Service。 |
+| Vault | Linux ECS 的 `memorykit-vault.service`，监听 `127.0.0.1:18789`。此处负责登录、实时授权、审计和 SQLite。 |
 | 加密卷 | `memorykit-volume.service` 打开 512 MiB 专用 LUKS2 镜像，挂载到 `/srv/memorykit/vault`。文件系统保存 SQLite、WAL 和索引。 |
 | 隧道 | `memorykit-ingress.service` 从 ECS 出站连接 Cloudflare。只通过 VPC Service 访问 Vault，无需向公网开放 ECS 后端端口。 |
-| Agent A / B | `memorykit-ecs-agent-a.xiaopingfeng.com` 和 `memorykit-ecs-agent-b.xiaopingfeng.com`。两个域名通过各自的 VPC Service 转发至 ECS 回环端口 18791 和 18792。A 持加密公钥，B 持解密私钥。 |
-
-用户在努比亚上直接打开 MemoryKit 并用所有者账号登录。该部署的管理机配置目录是 `~/.memorykit-mobilecloud/beijing/`，登录信息在 `owner-login.json`。绑定该服务的 Android APK 已内置公网地址。日常操作与真机截图见[北京 ECS 验收报告](../../../docs/proof/beijing-ecs-agents-20261207/README.md)。
+| Agent A / B | `memorykit-ecs-agent-a.example.org` 和 `memorykit-ecs-agent-b.example.org`。两个域名通过各自的 VPC Service 转发至 ECS 回环端口 18791 和 18792。A 持加密公钥，B 持解密私钥。 |
 
 ## 在另一台 ECS 复现
 
-在空白专用路径上执行以下步骤。示例使用仓库的域名和端口；复现时把域名、两个 Agent 的配置及手机构建参数改为自己的值。已有部署升级仅需更换代码版本并重启 Vault。
+在空白专用路径上执行以下步骤。示例使用仓库的示例域名和端口；部署时把域名、两个 Agent 的配置及手机构建参数改为自己的值。已有部署升级仅需更换代码版本并重启 Vault。
 
 1. 在可信管理机按[独立服务手册](../README.md)生成新的所有者及 Agent 配置。将同一 Git 版本的源码置于 ECS 的 `/opt/memorykit/releases/<版本>`，建立 `/opt/memorykit/current` 链接。只向 Vault 服务分发 `worker-secrets.json`。Agent 凭据按第 8 步单独分发。
 2. 从经过校验的 Node 24 Linux amd64 发行版或该版本容器镜像提取 Node 可执行文件，在 ECS 安装为 `/opt/memorykit/runtime/node-24.22.3`。如果更新版本，同步更新服务文件。用这个可执行文件运行 `-e "require('node:sqlite')"` 检查运行时。
@@ -27,7 +25,7 @@ sudo install -m 0644 deploy/mobilecloud/systemd/memorykit-volume.service \
   deploy/mobilecloud/systemd/memorykit-vault.service /etc/systemd/system/
 ```
 
-4. 从管理机通过已核对主机指纹的 SSH 连接，将 `worker-secrets.json` 复制到 ECS 上的 `/etc/memorykit/verifiers.json`，所有者为 root，权限为 0400。systemd 通过 `LoadCredential` 给 Vault 提供只读副本。然后在 ECS 上执行：
+4. 从管理机通过已核对主机指纹的 SSH 连接，将 `worker-secrets.json` 复制到 ECS 上的 `/etc/memorykit/verifiers.json`，所有者为 root，权限为 0400。systemd 通过 `LoadCredential` 给 Vault 提供只读副本。在 ECS 上创建 /etc/memorykit/vault.env，写入一行 `MEMORYKIT_PUBLIC_ORIGIN=https://你的域名`，然后执行：
 
 ```sh
 sudo systemctl daemon-reload
@@ -60,7 +58,7 @@ npx wrangler@4.169.1 vpc service create memorykit-ecs-vault \
 8. **安装移动云 Agent。** 在管理机设置 `ECS` 为已核对主机密钥、可用 root 登录的 SSH 别名。从仓库根目录执行以下命令。新建的配置目录需要分别生成两份调用凭据，迁移已有 Agent 时沿用各自的凭据。安装包仅通过 SSH 传送到 ECS 的临时内存文件系统。
 
 ```sh
-profile="$HOME/.memorykit-mobilecloud/beijing"
+profile="$HOME/.memorykit-mobilecloud/profile"
 for role in agent-a agent-b; do
   (umask 077; set -C; node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))' > "$profile/$role/invoke.key") 2>/dev/null ||
     test -s "$profile/$role/invoke.key" || exit 1
@@ -86,19 +84,19 @@ port=18791
 npx wrangler@4.169.1 vpc service create "memorykit-ecs-$role" \
   --type http --tunnel-id "$TUNNEL_ID" --ipv4 127.0.0.1 --http-port "$port"
 cfg="deploy/mobilecloud/agents/$role.local.json"
-# 将 VPC_ID 设为刚创建的该角色的 Service ID。
-jq --arg id "$VPC_ID" '.vpc_services[0].service_id=$id' \
+# 将 VPC_ID 设为刚创建的 Service ID，AGENT_DOMAIN 设为本角色的域名。
+jq --arg id "$VPC_ID" --arg host "$AGENT_DOMAIN" '.vpc_services[0].service_id=$id | .routes[0].pattern=$host' \
   "deploy/mobilecloud/agents/$role.jsonc" > "$cfg"
 npx wrangler@4.169.1 deploy --config "$cfg"
-curl -si "https://memorykit-ecs-$role.xiaopingfeng.com/authorize" | head -20
+curl -si "https://$AGENT_DOMAIN/authorize" | head -20
 ```
 
 未携带调用凭据时应收到 `401`，并且响应头包含正确的 `X-MemoryKit-Agent` 和 `X-MemoryKit-Runtime: ecs-systemd`。从旧计算 Worker 迁移时，核对新进程接手后，用 `wrangler secret list --config "$cfg"` 列出当前绑定，逐一用 `wrangler secret delete <名称> --config "$cfg"` 移除旧的 `CONTENT_KEY`、`PAIRING_KEY`、`INVOKE_KEY`，再次列出应为 `[]`。两个域名都执行检查。
 
-10. 北京部署沿用原 App 内置地址。从源码安装时，按以下参数构建，再按[真机手册](../../../docs/proof/beijing-ecs-agents-20261207/README.md)进行登录、授权与撤销。
+10. 构建 Android App 时指定对应的 HTTPS 地址。按 [Android 手册](../../../docs/ANDROID-APP.md)验证登录、授权和撤销。
 
 ```sh
-(cd android && ./gradlew -PmemoryKitOrigin=https://memorykit-ecs.xiaopingfeng.com \
+(cd android && ./gradlew -PmemoryKitOrigin=https://memorykit-ecs.example.org \
   :app:assembleDebug :app:assembleDebugAndroidTest)
 ```
 
@@ -108,7 +106,7 @@ curl -si "https://memorykit-ecs-$role.xiaopingfeng.com/authorize" | head -20
 systemctl is-active memorykit-volume memorykit-vault memorykit-ingress memorykit-agent@agent-a memorykit-agent@agent-b
 curl --fail http://127.0.0.1:18789/health
 curl --fail http://127.0.0.1:18790/ready
-curl --fail https://memorykit-ecs.xiaopingfeng.com/health
+curl --fail https://memorykit-ecs.example.org/health
 sudo cryptsetup isLuks --type luks2 /var/lib/memorykit-media/vault.luks
 findmnt --mountpoint /srv/memorykit/vault
 df -h /srv/memorykit/vault

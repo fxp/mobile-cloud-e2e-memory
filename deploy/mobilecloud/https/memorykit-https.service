@@ -1,0 +1,29 @@
+[Unit]
+Description=MemoryKit HTTPS ingress on the mobile cloud instance
+After=network.target memorykit-vault.service
+
+[Service]
+User=memorykit-https
+Group=memorykit-https
+RuntimeDirectory=memorykit-https
+RuntimeDirectoryMode=0700
+UMask=0077
+LoadCredential=fullchain.pem:/etc/letsencrypt/live/memorykit-ip/fullchain.pem
+LoadCredential=privkey.pem:/etc/letsencrypt/live/memorykit-ip/privkey.pem
+ExecStart=/usr/sbin/nginx -c /etc/memorykit-https/nginx.conf -g "daemon off;"
+KillSignal=SIGQUIT
+Restart=on-failure
+RestartSec=2
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+LimitCORE=0
+InaccessiblePaths=-/etc/letsencrypt -/etc/memorykit -/etc/memorykit-agents -/srv/memorykit/vault
+
+[Install]
+WantedBy=multi-user.target

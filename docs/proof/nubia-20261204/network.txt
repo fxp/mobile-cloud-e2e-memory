@@ -1,6 +1,0 @@
-2026-12-04T13:27:42+08:00
-nubia P0110 | Android 16 | MemoryKit 1.2.1 (4)
-Phone default route: wlan0; ADB reverse mappings: 0; global proxy: unset
-https://memorykit.xiaopingfeng.com/health | phone direct GET: 200 | TLS verify result: 0
-Cloud service: durable-object-sqlite / agent-envelope-v1
-USB stayed connected for test control and capture.

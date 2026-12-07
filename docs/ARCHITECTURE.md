@@ -27,12 +27,6 @@ C 在 Agent ECS 生成候选，使用独立凭证向 Mac 专用任务端口提�
 
 ## v1 手机号登录、空间隔离与受控发钥
 
-> 图例：✅ 已完成并验证 ｜ 🟡 适配器已就绪、待真实服务 ｜ ⛔ 账号/商务受限
->
-> 验证环境：移动云 ECS `<ECS_PUBLIC_IP>`，Ubuntu 22.04，2C2G / 40GB，systemd `ecloud-poc`。
-
----
-
 ## 1. 整体架构图
 
 ```mermaid
@@ -234,33 +228,9 @@ Agent A          Auth Service       Phone Auth      Key Service      Memory Serv
 
 ---
 
-## 3. 已完成 / 待接真实 对照
+## 3. 关键设计说明
 
-| 模块 | 状态 | 证据 / 说明 |
-|---|---|---|
-| 手机号登录（dev OTP） | ✅ | `npm run demo` 12 项 |
-| 移动云号码认证适配器 | 🟡 | `npm run demo:mobilecloud` 6 项，mock 上游 |
-| Token + Session | ✅ | sub/agent/sid/scope/exp，登出立即失效 |
-| Agent 注册与私有空间隔离 | ✅ | B 读/列 A 私有空间 → 403 |
-| 共享空间授权 | ✅ | `shared:demo` 双向读写通过 |
-| Memory AES-256-GCM 加密 | ✅ | 密文结构 `iv/tag/data/aad` |
-| Key Service 发放 SpaceKey | ✅ | 登录 + 空间权限后才发放 |
-| Agent 本地派生 ItemKey 解密 | ✅ | `demo:agent-decrypt` 13 项 |
-| 落盘无明文 | ✅ | `NO_PLAINTEXT` |
-| 重启后仍可解密 | ✅ | systemd 重启后读取旧 Memory 成功 |
-| systemd 常驻 | ✅ | `ecloud-poc.service` active |
-| SSH 隧道访问 | ✅ | `127.0.0.1:8787` |
-| 移动云 EOS | ⛔ | 个人账号暂停订购；适配器已写 |
-| 云数据库 MySQL | ⛔ | 互联网客户不支持；适配器已写 |
-| KMS | ⛔ | 未订购；当前本地 master.key |
-| 标准 OIDC Provider | ⛔ | 当前为自定义 HS256 token |
-| 审计 / 限流 / TLS | ⛔ | 生产化待补 |
-
----
-
-## 4. 关键设计说明
-
-### 4.1 密钥层级
+### 3.1 密钥层级
 
 ```
 MK（本地 master.key，生产应放 KMS）
@@ -275,7 +245,7 @@ MK（本地 master.key，生产应放 KMS）
 - Key Service 只发 SpaceKey，ItemKey 由 Agent 本地派生。
 - AAD 绑定 `user + space + memory + v`，防止密文调包。
 
-### 4.2 “登录后才能解密”的边界
+### 3.2 “登录后才能解密”的边界
 
 - 控制的是**密钥发放/解密时刻**，不是持续控制。
 - 登出会让 token 和 Key Service 申请立即失效。

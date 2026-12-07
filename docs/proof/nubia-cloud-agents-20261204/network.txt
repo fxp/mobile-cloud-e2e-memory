@@ -1,4 +1,0 @@
-2026-12-04T16:28:41+08:00
-P0110 | Android 16 | MemoryKit 1.2.1
-Phone: Wi-Fi wlan0, USB attached, zero reverse mappings, no global HTTP proxy.
-Direct phone TLS /health: HTTP 200, certificate verified (0).

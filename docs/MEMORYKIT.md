@@ -1,6 +1,6 @@
 # MemoryKit：Agent 记忆的统一标准（v1）
 
-Agent 可以主动唤起 Android MemoryKit 申请访问某一类记忆，用户确认后返回助手。[调用方式、操作步骤和真机截图](AGENT-CONSENT.md)
+Agent 可以主动唤起 Android MemoryKit 申请访问某一类记忆，用户确认后返回助手。[授权操作和 SDK 接口](AGENT-CONSENT.md)
 
 > 参照 Apple HealthKit 的「对象类型 + 按类型授权」模型，把 Agent 记忆抽象成**属于用户**的结构化对象，并让用户按类型决定哪个 Agent 能读、哪个能写。
 >
@@ -208,11 +208,11 @@ v1 目录（`GET /v1/mk/types`）：
 验收：
 
 ```text
-npm run test:memorykit          # 21 passed（15 原有 + 6 控制台/目录/解绑/过滤）
+npm run test:memorykit          # 本机授权回归
 npm run test:memorykit:remote   # 17 passed（部署后远程）
 ```
 
-截图与完整实验记录见 [MEMORYKIT-EXPERIMENT.md](MEMORYKIT-EXPERIMENT.md)，设计报告见 [MEMORYKIT-REPORT.md](MEMORYKIT-REPORT.md)。
+[本地及 HTTP 验收命令](../CONTRIBUTING.md)
 
 ## 11. 版本与演进
 

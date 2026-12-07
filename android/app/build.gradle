@@ -2,9 +2,9 @@ plugins { id 'com.android.application' }
 
 def usbTest = providers.gradleProperty('memoryKitUsbTest').isPresent()
 def origin = usbTest ? 'http://127.0.0.1:18794' : providers.gradleProperty('memoryKitOrigin')
-    .getOrElse('https://memorykit.xiaopingfeng.com')
+    .orElse(providers.environmentVariable('MEMORYKIT_PUBLIC_ORIGIN')).getOrElse('')
 if (!usbTest && !(origin ==~ /https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?/)) {
-    throw new GradleException('memoryKitOrigin must be an HTTPS origin')
+    throw new GradleException('Set memoryKitOrigin or MEMORYKIT_PUBLIC_ORIGIN to the deployment HTTPS origin')
 }
 if (usbTest) layout.buildDirectory.set(file('build-usb-test'))
 

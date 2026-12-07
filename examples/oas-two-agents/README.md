@@ -4,16 +4,16 @@
 
 ## 前置
 
-1. 两个 OAS 实例（例如 `openclaw智能体` 与 `memory-agent-b`）；
+1. 两个 OAS 实例（分别承载 Agent A 和 B）；
 2. Memory 服务跑在其中一个实例上：
 
 ```bash
-PORT=18789 DATA_DIR=/mnt/data/mk node server.js
+BIND_HOST=0.0.0.0 PORT=18789 DATA_DIR=/mnt/data/mk node server.js
 ```
 
 3. 拿到服务所在实例的**内网 IP**（`hostname -i`），另一个实例用它访问。
 
-> 不要用公网域名：Pod 到 Ingress 的回环被阻断（详见 `docs/OAS-ARCHITECTURE.md`）。
+在测试网络内限制该端口的访问范围。[OAS 部署手册](../../deploy/oas/README.md)
 
 ## 步骤
 
@@ -45,11 +45,12 @@ BASE=http://127.0.0.1:18789 bash examples/oas-two-agents/b-read.sh
 撤销：
 
 ```bash
-OWNER=$(cat /tmp/mk-owner.token)
+state="${MK_DEMO_DIR:-$HOME/.memorykit-oas-demo}"
+OWNER=$(cat "$state/owner.token")
 curl -s -X DELETE http://127.0.0.1:18789/v1/mk/grants \
   -H "Authorization: Bearer $OWNER" -H 'Content-Type: application/json' \
   -d '{"agent_id":"agent-b","type":"mk.type.preference.travel"}'
-curl -s http://127.0.0.1:18789/v1/mk/memories -H "Authorization: Bearer $(cat /tmp/mk-b.token)"
+curl -s http://127.0.0.1:18789/v1/mk/memories -H "Authorization: Bearer $(cat "$state/b.token")"
 ```
 
 预期：撤销后列表为空，按 id 读返回 `MK_READ_NOT_AUTHORIZED`。

@@ -1,7 +1,0 @@
-2026-12-06T16:42:09+00:00 | Beijing ECS | dedicated synthetic persistence and encryption test
-Live SQLite + WAL contained the exact Agent ciphertext. Synthetic plaintext, private key header and test bearer tokens were absent.
-Ciphertext SHA-256 efd3aaace6b221378cbb77dee9ce165e0c0d8298ea76b2f0d21131cdc4cb6c41
-Verified LUKS2 and that the vault service user cannot read the root-owned volume unlock key.
-Closed mapping, reopened the encrypted volume and restarted the ECS vault. Existing credentials and grants survived; a fresh deployed B session recalled the exact value.
-First post-revoke calls from resumed and fresh deployed B sessions both returned 403.
-Removed test data and grants; closed test sessions. Legacy ECS service remained active.

@@ -506,8 +506,10 @@ function createServer({ pairing } = {}) {
 }
 
 if (require.main === module) {
-  createServer().listen(config.port, () => {
-    console.log(`agent-memory server: http://127.0.0.1:${config.port}`);
+  const host = process.env.BIND_HOST || '127.0.0.1';
+  const server = createServer();
+  server.listen(config.port, host, () => {
+    console.log(`agent-memory server: http://${host}:${server.address().port}`);
     console.log(`store=${config.store} auth=${config.authMode}`);
     if (config.store === 'local') console.log(`data dir: ${config.dataDir}`);
   });

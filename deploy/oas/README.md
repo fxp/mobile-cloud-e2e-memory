@@ -57,7 +57,7 @@ docker push cis-hub-jinan-1.cmecloud.cn/<你的项目>/agent-memory:0.1.0
 
 1. **只能单实例。** 会话存在进程内存里（`lib/auth.js`），master key 也在单个数据目录。多实例会出现「A 签发的 token 到 B 不认」。
 2. **删除实例会删掉 PVC 记录。** 密文与 master.key 都会丢；`release`（释放）只保数据不动。
-3. **端口必须一致。** 实测现有 OpenClaw 实例：控制台填 8080，容器实际监听 18789，公网入口仍能访问——说明路由端口不一定等于你填的值。首次部署后务必用 `publicUrl` 实测 `/health`。
+3. 平台服务端口需要与镜像监听端口一致。部署后通过实例的 `/health` 验证入口。
 4. **健康检查**：根路径 `/` 和 `/health` 都返回 200，可直接用于存活探测。
 5. **HTTPS/WAF** 由平台 Ingress 提供，容器内只跑 HTTP。
 
@@ -83,9 +83,3 @@ curl -s "$BASE/v1/memory?space=private%3Aagent-a" -H "Authorization: Bearer $TOK
 ```
 
 再进「测试与接入 → SSH 终端」，确认 `ls /mnt/data` 能看到 `master.key` / `auth.secret` / `objects/`。
-
-## 7. 已验证的部分
-
-- 在现有 OAS 实例（Ubuntu 24.04 / Node 24 / 3C10G）内直接跑通本服务：`/health` 正常、登录、写入、密文落盘。
-- 容器出网正常（`registry.npmjs.org`、`github.com` 均 200），`/mnt/data` 对 `oas` 用户可写。
-- 未验证：`deploy/oas/Dockerfile` 的实际构建与推送（本机 Docker daemon 未运行，且 Harbor 需凭证）。

@@ -1,7 +1,7 @@
 {
   "name": "mobile-cloud-e2e-memory",
   "version": "0.1.0",
-  "description": "End-to-end encrypted agent memory reference implementation: phone login, per-agent isolation, envelope encryption, login-gated key release, and storage adapters.",
+  "description": "Reference implementations of user-controlled Agent memory with per-category consent, device-held keys and encrypted storage.",
   "license": "MIT",
   "author": "Contributors",
   "type": "commonjs",
@@ -40,7 +40,8 @@
     "demo:mobilecloud": "node test/e2e-mobilecloud.js",
     "eos:bucket": "node scripts/eos-bucket.js",
     "eos:check": "node scripts/eos-check.js",
-    "mysql:init": "node scripts/mysql-init.js"
+    "mysql:init": "node scripts/mysql-init.js",
+    "test:local": "npm test && npm run test:mobilecloud && npm run test:memorykit && npm run test:travel && npm run test:cloud-agent && node --test test/standalone-vault.test.mjs"
   },
   "engines": {
     "node": ">=18"

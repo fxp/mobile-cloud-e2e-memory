@@ -1,6 +1,0 @@
-2026-12-04 13:34 Asia/Shanghai | nubia P0110 | native owner app
-The primary flow exited 0 after deleting the synthetic record and removing both travel grants.
-The phone returned to the login form at logout; the logged-out test owner API session returned 401.
-A separate native account test then restored the phone login. The phone showed all four
-travel read/write switches for A and B unchecked. Captured 08-clean.png and returned to the category home.
-Local regression: MemoryKit 29 passed / 0 failed; cloud-agent 8 passed / 0 failed.

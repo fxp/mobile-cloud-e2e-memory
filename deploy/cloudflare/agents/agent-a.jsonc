@@ -9,7 +9,7 @@
   "preview_urls": false,
   "routes": [
     {
-      "pattern": "memorykit-agent-a.xiaopingfeng.com",
+      "pattern": "memorykit-agent-a.example.org",
       "custom_domain": true
     }
   ],

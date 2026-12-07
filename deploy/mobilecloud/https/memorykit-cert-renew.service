@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew the public MemoryKit IP certificate
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/memorykit-acme/venv/bin/certbot renew --cert-name memorykit-ip --quiet --deploy-hook "/usr/bin/systemctl restart memorykit-https.service"

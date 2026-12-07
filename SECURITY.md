@@ -1,74 +1,22 @@
-# Security Policy
-
-## Supported versions
-
-| Version | Supported |
-|---|---|
-| 0.1.x | Yes (reference / POC) |
+# Security policy
 
 ## Reporting a vulnerability
 
-Please **do not** open a public issue for a security problem.
+Use the repository's **Security → Report a vulnerability** option when enabled, or the maintainer's published private contact channel. Include the affected commit, expected and observed behaviour, and the impact on users. Use synthetic records for reproduction. Keep live credentials, memory contents and identifying logs out of reports and public issues.
 
-Use GitHub's private "Report a vulnerability" security advisory on the
-repository, or contact the maintainers through the security contact listed in
-the repository profile. Include:
+## Trust boundaries
 
-- affected version / commit
-- reproduction steps
-- impact (confidentiality, integrity, availability)
-- whether credentials or user data are involved
+| Mode | Who handles plaintext | What revocation does |
+| --- | --- | --- |
+| Local paired service and v1 | The Node service holds the master key or receives it from the environment. It can decrypt records. Authorized Agents may also obtain plaintext or, in v1 shared spaces, a space key. | The typed memory API checks the current grant on each access. v1 logout invalidates the server session. A recipient can retain previous data and keys. |
+| Standalone Vault and Cloudflare Vault | The writer encrypts before upload. The reader holds the category private key. The Vault stores encrypted envelopes, pairing verifiers, grants, request purposes, audit events and other metadata. | The next service read or write checks the current grant, including for existing sessions. Previously delivered envelopes can still be decrypted by readers who hold the key. |
+| macOS travel Vault | The device key lives in the macOS Keychain. The device and local helpers handle plaintext. The relay stores padded ciphertext and sees transport metadata. | The device checks each operation. Cloud Agent C may submit candidates under a separate grant and receives a receipt. The selection stays on the device. |
 
-We will acknowledge receipt and coordinate a fix and disclosure.
+Trust the OS and administrators of every host that processes plaintext. A cloud-hosted Agent or a TLS proxy in front of its plaintext API can see the input or result. Hosting the Vault and reader on the same machine also places the reader's private key within reach of that machine's administrator. Keep pairing profiles and keys out of version control, logs and image builds. [Cloud deployment](deploy/mobilecloud/README.md) · [Travel protocol](docs/CLOUD-AGENT.md)
 
-## v2 travel Vault
+## Running the reference implementations
 
-The single-user travel workflow uses a fresh device-only key in the macOS Keychain and a separate ciphertext service. The device enforces grants on each operation. The relay receives padded authenticated ciphertext, opaque IDs, and transport metadata. The local control page, device OS, browser, and built-in workers are trusted. Running the relay on the same Mac shares the OS trust boundary. Revocation governs subsequent disclosure. Previously delivered plaintext and historical ciphertext have separate lifecycles. See the [operating guide and verification evidence](docs/TRAVEL-VAULT.md).
-
-### Paired cloud travel agent
-
-A distinct bearer credential authenticates one remote workload to a dedicated loopback listener over SSH. Consent binds the credential fingerprint to on-device selection for the travel category. The remote role receives an opaque receipt. Candidates originate on that host; the preference, note, and selected option stay on the Mac. The local control API is separate. Operators can observe timing and traffic. Device availability is required and concurrent tasks keep the latest pending proposal. See the [cloud-agent protocol](docs/CLOUD-AGENT.md).
-
-## v1 threat model and known limitations
-
-This project is a **reference implementation**, not a production-hardened
-service. Read this before deploying it with real user data.
-
-### What it does protect
-
-- Memory content is encrypted at rest with AES-256-GCM.
-- Each user has a distinct UMK; each space has a distinct SpaceKey; each
-  memory has a distinct ItemKey.
-- AAD binds `user + space + memory + version`, so ciphertext cannot be moved
-  between users/spaces/items.
-- A token is bound to one Agent and one session; logout revokes the session.
-- Key Service releases SpaceKey only after token, session, and space checks.
-
-### What it does not protect
-
-- **It is not strict end-to-end encryption.** The server holds the master key
-  (or can use KMS) and the server-side read endpoint can decrypt. If the server
-  or its master key is compromised, memory can be decrypted.
-- `data/master.key` is stored on the host in the default setup. Use KMS/HSM or
-  a TEE for production.
-- Dev auth uses a fixed OTP. Real phone auth requires the 号码认证 adapter and
-  carrier/business onboarding.
-- Sessions are in process memory; a restart logs everyone out and a multi-
-  instance deployment needs Redis/DB-backed sessions.
-- No built-in TLS, WAF, rate limiting, audit log, key rotation, backup, or
-  multi-AZ replication.
-- Tokens are bearer tokens; there is no DPoP/mTLS sender constraint.
-- Once a SpaceKey or plaintext is returned to an Agent, it cannot be remotely
-  erased. Use short TTLs, no caching, and per-request key grants for sensitive
-  spaces.
-
-### Deployment checklist
-
-- [ ] Rotate and remove any leaked AK/SK.
-- [ ] Narrow the SSH security group to known IPs.
-- [ ] Put TLS in front of the API; do not expose 8787 publicly.
-- [ ] Move `master.key` to KMS/HSM.
-- [ ] Add audit logging and rate limiting.
-- [ ] Back up keys and ciphertext together; test restore.
-- [ ] Define retention and deletion (crypto-shredding) policies.
-- [ ] Complete privacy/consent and compliance review for phone numbers.
+- Use synthetic data with the v1 fixed-code login. The local development listener and Compose port bind to loopback by default. Production authentication, key management, TLS and audit requirements depend on the deployment.
+- Use a separate instance for each owner with the single-user paired and envelope services. Distribute each Agent's own credentials and content key separately.
+- Keep backups of encrypted records and the corresponding key material under separate access controls. Restoring a cloud database may restore earlier grants and sessions. Reconcile revocations before reopening that instance.
+- Run acceptance scripts that change grants or delete test records against a dedicated test instance. The local test suite manages its own temporary data.

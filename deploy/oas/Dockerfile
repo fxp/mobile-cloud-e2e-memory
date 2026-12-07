@@ -37,6 +37,7 @@ RUN set -eux; \
     mkdir -p /mnt/data
 
 ENV NODE_ENV=production
+ENV BIND_HOST=0.0.0.0
 ENV PORT=8080
 ENV DATA_DIR=/mnt/data
 

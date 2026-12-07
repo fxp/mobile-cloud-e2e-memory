@@ -17,6 +17,7 @@ CMD ["node", "scripts/memorykit-service.js"]
 
 FROM base AS legacy
 ENV NODE_ENV=production
+ENV BIND_HOST=0.0.0.0
 ENV PORT=8787
 ENV DATA_DIR=/app/data
 

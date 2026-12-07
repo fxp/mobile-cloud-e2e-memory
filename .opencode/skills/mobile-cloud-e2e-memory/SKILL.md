@@ -1,169 +1,15 @@
 ---
-name: Mobile Cloud E2E Memory
-description: Build and verify an end-to-end encrypted agent Memory system on China Mobile Cloud (移动云) or a similar cloud — phone-number login, per-agent isolation, AES-256-GCM envelope encryption, key release after login, storage adapters, and acceptance tests. Use when designing user memory for AI agents, implementing encryption-at-rest with access-controlled key release, or debugging 移动云 ECS / 号码认证 / EOS / KMS / MySQL integration.
-metadata:
-  version: "1.0"
-  date: "2026-12-03"
+name: mobile-cloud-e2e-memory
+description: Implement and validate the v1 agent memory API, including phone login, shared spaces, envelope encryption and login-gated key release.
 ---
 
 # Mobile Cloud E2E Memory
 
-> **Scope:** this skill covers the **v1 minimal path**: phone login + server-side
-> envelope encryption + login-gated key release. The repo also contains a **v2**
-> device-held travel vault and a MemoryKit typed-authorization model; see
-> `docs/TRAVEL-VAULT.md`, `docs/MOBILE-CLOUD-V2.md`, and `docs/MEMORYKIT.md`.
-> For captured proof and screenshots, see `docs/MINIMAL-PATH-PROOF.md`.
+Use the v1 API when testing phone authentication and space keys. For per-category read and write permissions, follow the [MemoryKit protocol](../../../docs/MEMORYKIT.md). For a device-held key, use the [travel Vault](../../../docs/TRAVEL-VAULT.md).
 
-Build a minimal but testable "agent memory" system:
+Start v1 locally with `npm run init` and `npm start`. The fixed development code is intended for synthetic data on loopback. See the [v1 API](../../../docs/V1.md) and [architecture](../../../docs/ARCHITECTURE.md).
 
-```
-phone login -> agent-bound session -> encrypted memory write
--> key release after login -> agent-side decrypt -> logout revokes
-```
-
-This skill is based on a real build on 移动云 ECS (Ubuntu 22.04, 2C2G),
-verified with 49 automated checks. The case study and full diagrams are in
-`references/`.
-
----
-
-## 0. Decide the trust model first
-
-This is the most important design decision. Do not call it "E2EE" until you
-know where the key lives.
-
-| Model | Key location | Can the server decrypt? | Use when |
-|---|---|---|---|
-| Strict E2EE | user device (Secure Enclave / passkey / local key) | No | server must be zero-knowledge; client does crypto |
-| Envelope + key release (this skill) | KMS or local master key | Yes, during an authorized session | server-side agents must process memory |
-| TEE / confidential computing | enclave | No (outside enclave) | server-side agents + strong isolation |
-
-Rules:
-
-- If the Agent/Memory service can decrypt, it is **not strict E2EE**. Say
-  "server-side envelope encryption + access-controlled key release".
-- Strict E2EE means the key never leaves the user's device; then the server
-  cannot read memory, and server-side agents need user-present decryption or TEE.
-- "Only after login can decrypt" controls the **key release moment**, not what
-  happens after plaintext/key is returned. Add short TTLs, no caching, no disk.
-
----
-
-## 1. Choose the cloud product path
-
-Check account type before designing storage.
-
-| Account | EOS | MySQL | KMS | Practical path |
-|---|---|---|---|---|
-| Enterprise / offline contract | Usually available | Usually available | Orderable | EOS + KMS, cheapest |
-| Personal / "互联网客户" | Often blocked | Often blocked (`互联网客户暂不支持该功能`) | Not ordered | ECS + local encrypted disk |
-
-移动云-specific constraints observed:
-
-- EOS: suspended for internet individual users; account AK is **not** EOS AK.
-- MySQL: self-service order rejected for internet customers; console BFF API is
-  not a public order API.
-- KMS: `Authority:CustomerNoOrder` until ordered.
-- ECS: order requires available balance ≥ ¥300 (at time of writing).
-- ECS one-click defaults to an expensive 2C4G annual plan; switch to
-  pay-as-you-go + 2C2G manually.
-- Phone auth (`号码认证`) requires app registration + business approval.
-  For a POC, use dev OTP and keep the real adapter behind env vars.
-
-If the account is personal, do not burn time on EOS/MySQL ordering. Use ECS +
-local encrypted storage and keep the adapters for later.
-
----
-
-## 2. Provision ECS
-
-Recommended minimal setup:
-
-- Image: **Ubuntu 22.04** (avoid images where sshd does not start).
-- Spec: 2 vCPU / 2 GB / 40 GB.
-- Billing: pay-as-you-go for a POC.
-- Public IP: 1 Mbps EIP is enough.
-- SSH: import an **RSA 2048** public key (some consoles reject ed25519 with
-  "must start with ssh-rsa").
-- Security group: allow `ingress TCP 22` from your own IP. For a temporary POC,
-  `0.0.0.0/0` works but must be narrowed before production.
-
-Verify:
-
-```bash
-nc -vz -w 8 <public-ip> 22
-ssh -i ~/.ssh/<key> -o StrictHostKeyChecking=no root@<public-ip> "echo OK"
-```
-
-If TCP connects but SSH fails with
-`kex_exchange_identification: Connection closed by remote host`, check the
-**security group first**. The default group may only allow the same security
-group, not the public internet. Then check `sshd`.
-
----
-
-## 3. Install runtime and deploy
-
-```bash
-# on the ECS
-apt-get update -y
-apt-get install -y curl ca-certificates
-curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
-apt-get install -y nodejs
-
-mkdir -p /opt/agent-memory
-# copy project to /opt/agent-memory
-cd /opt/agent-memory
-npm install --omit=dev
-```
-
-`.env` for the minimal local-storage path:
-
-```bash
-STORE=local
-AUTH_MODE=dev
-DEV_OTP=123456
-PORT=8787
-DATA_DIR=./data
-```
-
-systemd:
-
-```ini
-[Unit]
-Description=Agent Memory
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=/opt/agent-memory
-ExecStart=/usr/bin/node server.js
-Restart=always
-RestartSec=3
-EnvironmentFile=/opt/agent-memory/.env
-User=root
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```bash
-systemctl daemon-reload
-systemctl enable --now agent-memory
-systemctl is-active agent-memory
-curl -s http://127.0.0.1:8787/health
-```
-
-Do not expose 8787 publicly for a POC. Use an SSH tunnel:
-
-```bash
-ssh -f -N -L 8787:127.0.0.1:8787 -i ~/.ssh/<key> root@<public-ip>
-curl -s http://127.0.0.1:8787/health
-```
-
----
-
-## 4. Authentication
+## Authentication
 
 Implement a single auth entrypoint, not one per Agent:
 
@@ -211,7 +57,7 @@ Private spaces are per-Agent; shared spaces need explicit membership.
 
 ---
 
-## 5. Key hierarchy
+## Key hierarchy
 
 Use envelope encryption with a per-user root and per-space key:
 
@@ -253,7 +99,7 @@ const tag = cipher.getAuthTag();
 
 ---
 
-## 6. Memory API and Key Service
+## Memory API and Key Service
 
 Suggested endpoints:
 
@@ -281,7 +127,7 @@ Do not let an Agent request another Agent's private space; return 403.
 
 ---
 
-## 7. Storage adapters
+## Storage adapters
 
 Start with local disk for a POC, keep the interface swappable:
 
@@ -297,82 +143,6 @@ put(key, body) / get(key) / delete(key) / list(prefix)
 Pick based on account capabilities; do not block the POC on EOS/MySQL if the
 account is personal.
 
----
+## Validation
 
-## 8. Acceptance tests
-
-Aim for four suites:
-
-```bash
-npm run demo                  # 12 checks: login, isolation, shared, logout, no plaintext
-npm run demo:remote           # 18 checks: full HTTP flow, cross-agent 403, tamper, re-login
-npm run demo:agent-decrypt    # 13 checks: SpaceKey release, ItemKey derive, local decrypt, 403/401
-npm run demo:mobilecloud      # 6 checks: phone_token adapter with a mock upstream
-```
-
-Expected: 12 + 18 + 13 + 6 = **49 checks**.
-
-Also verify:
-
-```bash
-# at rest: no plaintext
-grep -R "<unique-secret>" /opt/agent-memory/data && echo FOUND || echo NO_PLAINTEXT
-
-# persistence: restart and read old memory
-systemctl restart agent-memory
-# login again, GET /v1/memory/<id>?space=private:agent-a
-```
-
-A ciphertext record should look like:
-
-```json
-{"v":1,"alg":"A256GCM","aad":{"u":"...","s":"private:agent-a","m":"mem_...","v":1},
- "iv":"...","tag":"...","data":"...","meta":{"agentId":"agent-a","bytes":29}}
-```
-
----
-
-## 9. Production hardening (not in the POC)
-
-- Move `master.key` to KMS; never ship it with the app.
-- Replace custom tokens with a standard OIDC provider; add refresh rotation and
-  DPoP/mTLS sender constraint.
-- Put sessions in Redis/DB, not process memory.
-- TLS/WAF in front of the API; no public 8787.
-- Audit login, key grant, read/write, revoke; add rate limiting and anomaly
-  detection.
-- Key rotation, ciphertext versioning, backup/restore drills, multi-AZ.
-- For stricter E2EE: user-device key or TEE; otherwise document the trust
-  boundary honestly.
-- Narrow security groups; rotate any leaked AK/SK.
-
----
-
-## 10. Anti-patterns
-
-- Calling server-decryptable storage "E2EE".
-- Returning UMK or long-lived keys to Agents.
-- Using SpaceKey directly to decrypt item ciphertext.
-- Forgetting `v:1` in AAD.
-- Logging memory content or tokens.
-- Using `0.0.0.0/0` SSH in production.
-- Relying on the default security group for public SSH.
-- Assuming EOS AK equals the cloud account AK.
-- Guessing MySQL order params against a console BFF endpoint.
-
----
-
-## References
-
-- `references/architecture.md` — architecture diagram, sequence diagram,
-  completed/pending matrix.
-- `references/pitfalls.md` — full pitfall log (API signing, EOS, MySQL, ECS,
-  security group, SSH, VNC, Docker, AAD/ItemKey).
-- `references/deployment.md` — ECS deploy, systemd, SSH tunnel, update.
-- `references/acceptance.md` — 49-check acceptance details and evidence.
-- `references/case-study.md` — the real 移动云 experiment timeline and results.
-- `references/gap-analysis.md` — what is still missing vs. a production-grade
-  E2EE memory system (real phone auth, EOS/KMS, strict E2EE, OIDC, audit, TLS).
-- Repo docs: `docs/MINIMAL-PATH-PROOF.md` (screenshots + captured output),
-  `docs/TRAVEL-VAULT.md` (v2 device-held vault),
-  `docs/MEMORYKIT.md` (typed memory authorization).
+Run `npm run check` and `npm run test:local` on Node.js 24. Run the HTTP suites against a dedicated local v1 service as described in the [contribution guide](../../../CONTRIBUTING.md). Use the [security policy](../../../SECURITY.md) when describing which component can decrypt.

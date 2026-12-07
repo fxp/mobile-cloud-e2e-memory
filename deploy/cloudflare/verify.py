@@ -140,7 +140,11 @@ def main():
                         help="Read deployed A/B hostnames from this Wrangler config directory")
     parser.add_argument("--agent-ssh-ports", nargs=2, type=int, metavar=("PORT_A", "PORT_B"),
                         help="Call ECS Agents through two existing SSH forwards bound to local loopback")
+    parser.add_argument("--direct-https", action="store_true",
+                        help="Use the standalone HTTPS origin for the Vault and /agents/agent-a and /agents/agent-b")
     opts = parser.parse_args()
+    if opts.direct_https and (not opts.deployed_agents or opts.backend != "standalone" or opts.agent_ssh_ports):
+        parser.error("--direct-https requires standalone deployed Agents and is incompatible with SSH forwards")
     if opts.agent_ssh_ports and (not opts.deployed_agents or len(set(opts.agent_ssh_ports)) != 2 or
                                  any(not 1 <= port <= 65535 for port in opts.agent_ssh_ports)):
         parser.error("--agent-ssh-ports needs --deployed-agents and two distinct valid local ports")
@@ -164,7 +168,7 @@ def main():
         print(line, flush=True)
         with log_file.open("a") as log:
             print(line, file=log)
-    opener = request.build_opener(NoRedirect())
+    opener = request.build_opener(NoRedirect(), request.ProxyHandler({})) if opts.direct_https else request.build_opener(NoRedirect())
     def api(path, expected, token=None, method="GET", body=None):
         headers = {"Accept": "application/json", "User-Agent": "MemoryKit-Acceptance/1.0"}
         if token:
@@ -181,6 +185,8 @@ def main():
                 except error.HTTPError as e:
                     res = e
                 with res:
+                    if opts.direct_https and (res.headers.get("X-MemoryKit-Ingress") != "mobilecloud-https" or res.headers.get("CF-Ray")):
+                        raise RuntimeError("Vault did not respond through the direct ECS HTTPS listener")
                     if res.status != expected:
                         raise RuntimeError(f"{method} {path.split('?')[0]} expected {expected}, got {res.status}")
                     return json.load(res)
@@ -226,7 +232,7 @@ def main():
     if opts.deployed_agents:
         from deployed_agents import DeployedAgents
         agent_opener = request.build_opener(NoRedirect(), request.ProxyHandler({})) if opts.agent_ssh_ports else opener
-        cloud = DeployedAgents(opts.profile, agent_opener, report, opts.agent_config_dir, opts.agent_ssh_ports)
+        cloud = DeployedAgents(opts.profile, agent_opener, report, opts.agent_config_dir, opts.agent_ssh_ports, url if opts.direct_https else None)
     phone = None
     record = None
     touched = False
