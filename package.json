@@ -21,7 +21,7 @@
     "memorykit:service": "node scripts/memorykit-service.js",
     "travel": "node travel/start.js",
     "travel:agent": "node travel/remote-agent.js",
-    "test:cloud-agent": "node --test test/cloud-agent.test.js test/deployed-agents.test.mjs test/mobile-channel.test.mjs",
+    "test:cloud-agent": "node --test test/cloud-agent.test.js test/deployed-agents.test.mjs test/mobile-channel.test.mjs test/text-generator.test.mjs",
     "travel:cloud": "node travel/cloud.js",
     "test:travel": "node --test test/travel.test.js",
     "test:memorykit": "node --test test/memorykit.test.js test/memorykit-console.test.js test/memorykit-app.test.js",

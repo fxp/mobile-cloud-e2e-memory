@@ -115,7 +115,7 @@ final class MobileAgent {
                         new URL(context.getString(R.string.agent_url) + "/mobile").openConnection();
         try {
             conn.setConnectTimeout(10000);
-            conn.setReadTimeout(25000);
+            conn.setReadTimeout(60000);
             conn.setInstanceFollowRedirects(false);
             conn.setUseCaches(false);
             conn.setRequestMethod("POST");

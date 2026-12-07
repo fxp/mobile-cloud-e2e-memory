@@ -21,12 +21,14 @@ public final class TravelFlow extends Instrumentation {
     private UiAutomation ui;
     private int display;
     private String stage;
+    private String phase;
     private File timeline;
 
     @Override
     public void onCreate(Bundle args) {
         super.onCreate(args);
         display = Integer.parseInt(args.getString("display", "0"));
+        phase = args.getString("phase", "scenario");
         start();
     }
 
@@ -82,7 +84,7 @@ public final class TravelFlow extends Instrumentation {
     }
 
     private AccessibilityNodeInfo wait(String pkg, String label, Boolean checked) throws Exception {
-        long end = SystemClock.elapsedRealtime() + 30000;
+        long end = SystemClock.elapsedRealtime() + 70000;
         while (SystemClock.elapsedRealtime() < end) {
             AccessibilityNodeInfo x = find(pkg, label, checked);
             if (x != null) return x;
@@ -129,7 +131,7 @@ public final class TravelFlow extends Instrumentation {
         mark(pkg.equals(A) ? "a-selected" : "b-selected");
         Thread.sleep(1100);
         tap(KIT, "允许所选权限");
-        wait(pkg, pkg.equals(A) ? "把旅途写成故事" : "周末一日游", null);
+        wait(pkg, pkg.equals(A) ? "说说这次旅行" : "下一站，去哪里？", null);
         Thread.sleep(950);
     }
 
@@ -137,6 +139,38 @@ public final class TravelFlow extends Instrumentation {
     public void onStart() {
         Bundle result = new Bundle();
         try {
+            if ("voice-file".equals(phase)) {
+                try (org.vosk.Model model = VoiceInput.loadModel(getTargetContext());
+                        org.vosk.Recognizer recognizer = new org.vosk.Recognizer(model, 16000);
+                        java.io.InputStream in =
+                                new java.io.FileInputStream(
+                                        new File(
+                                                getTargetContext().getCacheDir(),
+                                                "spoken-sample.pcm"))) {
+                    StringBuilder transcript = new StringBuilder();
+                    byte[] audio = new byte[4096];
+                    int count;
+                    while ((count = in.read(audio)) != -1)
+                        if (recognizer.acceptWaveForm(audio, count))
+                            transcript.append(
+                                    new org.json.JSONObject(recognizer.getResult())
+                                            .optString("text"));
+                    transcript.append(
+                            new org.json.JSONObject(recognizer.getFinalResult()).optString("text"));
+                    String text = transcript.toString().replace(" ", "");
+                    if (text.length() < 12)
+                        throw new AssertionError("Speech sample not recognized");
+                    try (FileOutputStream saved =
+                            new FileOutputStream(
+                                    new File(getTargetContext().getCacheDir(), "recognized.txt"))) {
+                        saved.write(text.getBytes("UTF-8"));
+                    }
+                    result.putString("recognized", text);
+                    result.putString("result", "PASS offline voice file");
+                    finish(-1, result);
+                    return;
+                }
+            }
             ui = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
             AccessibilityServiceInfo info = ui.getServiceInfo();
             info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
@@ -146,41 +180,86 @@ public final class TravelFlow extends Instrumentation {
                 file.write(new byte[0]);
             }
             open(A);
-            wait(A, "把旅途写成故事", null);
+            wait(A, "说说这次旅行", null);
             mark("start");
             AccessibilityNodeInfo editor = wait(A, "旅途随记", null);
-            Bundle content = new Bundle();
-            content.putCharSequence(
-                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                    "周六去了杭州，沿苏堤慢慢散步。\n我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。");
-            if (!editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, content))
+            String spoken = "今天去了杭州，沿苏堤慢慢散步，看见湖面的小船。我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。";
+            File recognized = new File(getTargetContext().getCacheDir(), "recognized.txt");
+            if (recognized.isFile())
+                spoken = new String(java.nio.file.Files.readAllBytes(recognized.toPath()), "UTF-8");
+            Bundle input = new Bundle();
+            input.putCharSequence(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, spoken);
+            if (!editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
                 throw new AssertionError("Editor unavailable");
-            mark("journal");
-            tap(A, "整理成游记");
+            mark("transcribed");
+            if ("microphone".equals(phase)) {
+                ui.grantRuntimePermission(A, "android.permission.RECORD_AUDIO");
+                input.putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+                editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input);
+                tap(A, "口述旅途");
+                wait(A, "正在本机听写，讲完请点「结束口述」。", null);
+                new File(getTargetContext().getCacheDir(), "microphone-ready").createNewFile();
+                File playback = new File(getTargetContext().getCacheDir(), "spoken-sample.wav");
+                if (playback.isFile()) {
+                    android.media.MediaPlayer player = new android.media.MediaPlayer();
+                    try {
+                        player.setDataSource(playback.getAbsolutePath());
+                        player.prepare();
+                        player.start();
+                        Thread.sleep(18000);
+                    } finally {
+                        player.release();
+                    }
+                } else Thread.sleep(18000);
+                tap(A, "结束口述");
+                wait(A, "口述已转成文字，可以修改后再整理。", null);
+                String captured = String.valueOf(wait(A, "旅途随记", null).getText());
+                if (captured.length() < 8)
+                    throw new AssertionError(
+                            "Insufficient microphone transcript, characters=" + captured.length());
+                try (FileOutputStream out =
+                        new FileOutputStream(
+                                new File(getTargetContext().getCacheDir(), "microphone.txt"))) {
+                    out.write(captured.getBytes("UTF-8"));
+                }
+                result.putString("recognized", captured);
+                result.putString("result", "PASS microphone");
+                finish(-1, result);
+                return;
+            }
+            tap(A, "帮我写成随记");
+            wait(A, "随记已整理好，可以修改后保存。", null);
+            mark("composed");
+            Thread.sleep(2000);
+            tap(A, "保存随记");
             wait(A, "让下次旅行更懂你", null);
             mark("first-use");
-            Thread.sleep(1000);
             consent(A, "前往授权", "写入");
-            wait(A, "游记已保存 · 下次出行会记得你的习惯", null);
+            wait(A, "随记已保存 · 下次出行会记得你的习惯", null);
             mark("written");
-            tap(A, "整理成游记");
-            wait(A, "游记已保存 · 下次出行会记得你的习惯", null);
+            tap(A, "保存随记");
+            wait(A, "随记已保存 · 下次出行会记得你的习惯", null);
             mark("second-write");
-            Thread.sleep(1200);
             open(B);
-            wait(B, "周末一日游", null);
+            wait(B, "下一站，去哪里？", null);
             mark("planner");
+            input.putCharSequence(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                    "周末带父母去杭州两天，想逛西湖和博物馆，不要安排太赶，尽量减少步行。");
+            if (!wait(B, "行程需求", null).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
+                throw new AssertionError("Planner input unavailable");
             tap(B, "生成我的行程");
             wait(B, "按你的习惯安排这次出行", null);
             consent(B, "前往授权", "读取");
-            wait(B, "杭州 · 一日路线", null);
-            wait(B, "我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。", null);
+            wait(B, "参考你的出行习惯", null);
+            wait(B, "分享行程", null);
             mark("recalled");
-            Thread.sleep(2500);
+            Thread.sleep(1800);
             tap(B, "生成我的行程");
-            wait(B, "杭州 · 一日路线", null);
+            wait(B, "分享行程", null);
             mark("second-plan");
-            Thread.sleep(1600);
             tap(B, "隐私与记忆权限");
             tap(KIT, "出行偏好");
             wait(KIT, "Agent A 写入 出行偏好", true);
@@ -189,9 +268,8 @@ public final class TravelFlow extends Instrumentation {
             tap(KIT, "Agent B 读取 出行偏好");
             wait(KIT, "已关闭 Agent B 读取「出行偏好」", null);
             mark("revoked");
-            Thread.sleep(1200);
             shell("input -d " + display + " keyevent KEYCODE_BACK");
-            Thread.sleep(500);
+            Thread.sleep(400);
             shell("input -d " + display + " keyevent KEYCODE_BACK");
             wait(B, "出行偏好不可用，请重新设置权限。", null);
             mark("resumed-denied");
@@ -199,7 +277,7 @@ public final class TravelFlow extends Instrumentation {
             wait(B, "按你的习惯安排这次出行", null);
             mark("fresh-denied");
             tap(B, "暂时不用");
-            Thread.sleep(1800);
+            Thread.sleep(1500);
             mark("end");
             result.putString("result", "PASS");
             finish(-1, result);

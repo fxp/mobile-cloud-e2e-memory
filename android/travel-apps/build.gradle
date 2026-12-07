@@ -6,8 +6,8 @@ android {
     defaultConfig {
         minSdk 26
         targetSdk 35
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
         testInstrumentationRunner 'com.fxp.memorykit.travel.TravelFlow'
     }
     buildFeatures { buildConfig true }
@@ -33,4 +33,14 @@ android {
         resValue 'string', 'agent_url', base
     }
 }
-dependencies { implementation project(':client') }
+dependencies {
+    implementation project(':client')
+    implementation 'com.alphacephei:vosk-android:0.3.75'
+}
+
+tasks.register('prepareSpeechModel', Exec) {
+    commandLine 'python3', file('prepare-speech.py').absolutePath
+    inputs.file file('speech-model.json')
+    outputs.dir file('src/main/assets/model-cn')
+}
+tasks.named('preBuild').configure { dependsOn 'prepareSpeechModel' }

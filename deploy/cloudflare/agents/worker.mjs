@@ -54,12 +54,22 @@ async function perform(env, path, input, token) {
     return vault(env, '/v1/mk/requests', token, { type, purpose: input.purpose, operations: input.operations });
   }
   if (path === '/session/close') return vault(env, '/v1/auth/logout', token, {});
+  if (path === '/compose') {
+    if (typeof input.journal !== 'string' || !input.journal.trim() || input.journal.length > 12000)
+      fail(400, 'INVALID_JOURNAL');
+    if (!env.GENERATE) fail(503, 'MODEL_NOT_CONFIGURED');
+    return env.GENERATE('compose', { journal: input.journal });
+  }
   if (path === '/journal') {
     if (typeof input.journal !== 'string' || !input.journal.trim() || input.journal.length > 12000)
       fail(400, 'INVALID_JOURNAL');
     // Extract explicit habits only. A past journey alone does not establish a preference.
-    const habits = input.journal.split(/[。！？\n]/).map(s => s.trim()).filter(s =>
-      /(?:我(?:通常|总是|一般|喜欢|偏爱|习惯)|以后.*(?:想|要|选)|下次.*(?:还是|想|要)|优先)/.test(s)
+    const habitMarker = /(?:我(?:通常|总是|一般|喜欢|偏爱|习惯)|以后.*?(?:想|要|选)|下次.*?(?:还是|想|要)|优先)/;
+    const habits = input.journal.split(/[。！？\n]/).map(sentence => {
+      const match = habitMarker.exec(sentence);
+      return match ? sentence.slice(match.index).trim() : '';
+    }).filter(s =>
+      s
       && /高铁|飞机|靠窗|过道|出发/.test(s)
       && !/不喜欢|不想|不再|不要/.test(s));
     if (!habits.length) return { remembered: false };
@@ -77,12 +87,23 @@ async function perform(env, path, input, token) {
   }
   if (typeof input.task !== 'string' || !input.task.trim() || input.task.length > 4096) fail(400, 'INVALID_TASK');
   const { items } = await vault(env, memories + '?type=' + type + '&limit=1', token);
-  if (!items.length) return { recalled: false, message: input.task + ' · 使用默认行程，没有可用偏好。' };
-  const id = items[0].id;
-  const record = await vault(env, memories + '/' + encodeURIComponent(id), token);
-  const preference = envelope.open(record, type, id, env.CONTENT_KEY);
-  return { recalled: true, message: input.task + ' · 规划时采用的出行偏好：' + preference,
-    ...(input.includePreference === true && { preference }) };
+  let preference = '';
+  if (items.length) {
+    const id = items[0].id;
+    const record = await vault(env, memories + '/' + encodeURIComponent(id), token);
+    preference = envelope.open(record, type, id, env.CONTENT_KEY);
+  }
+  const result = preference
+    ? { recalled: true, message: input.task + ' · 规划时采用的出行偏好：' + preference,
+      ...(input.includePreference === true && { preference }) }
+    : { recalled: false, message: input.task + ' · 使用默认行程，没有可用偏好。' };
+  if (input.generate === true) {
+    if (!env.GENERATE) fail(503, 'MODEL_NOT_CONFIGURED');
+    result.itinerary = await env.GENERATE('plan', { task: input.task, preference });
+    // Recheck after generation so a revoked in-flight request cannot deliver memory to the App.
+    await vault(env, memories + '?type=' + type + '&limit=1', token);
+  }
+  return result;
 }
 
 export default {
@@ -94,7 +115,7 @@ export default {
       if (!env.INVOKE_KEY || !timingSafeEqual(digest(req.headers.get('Authorization') || ''), digest('Bearer ' + env.INVOKE_KEY)))
         fail(401, 'UNAUTHORIZED');
       const path = new URL(req.url).pathname;
-      const paths = env.AGENT_ID === 'agent-a' ? ['/authorize', '/remember', '/journal'] : ['/authorize', '/plan', '/session/close'];
+      const paths = env.AGENT_ID === 'agent-a' ? ['/authorize', '/remember', '/journal', '/compose'] : ['/authorize', '/plan', '/session/close'];
       if (!paths.includes(path)) fail(404, 'NOT_FOUND');
       if (req.method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED');
       if (!req.headers.get('Content-Type')?.startsWith('application/json')) fail(415, 'JSON_REQUIRED');

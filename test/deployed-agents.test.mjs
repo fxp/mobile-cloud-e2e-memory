@@ -35,6 +35,15 @@ test('deployed travel agents isolate callers, retain only encrypted reader sessi
   assert.equal((await call(a, '/remember', {}, null, b.INVOKE_KEY)).status, 401);
   assert.equal((await call(a, '/plan', {})).status, 404);
   assert.equal((await call(b, '/remember', {})).status, 404);
+  assert.equal((await call(b, '/compose', {journal:'旅途片段'})).status,404);
+  let composed;
+  a.GENERATE=async(purpose,input)=>{composed={purpose,input};return {title:'随记',body:'今天在湖边散步。'};};
+  const draftResponse=await call(a,'/compose',{journal:'今天在湖边散步。'});
+  assert.equal(draftResponse.status,200);
+  assert.deepEqual(await draftResponse.json(),{title:'随记',body:'今天在湖边散步。'});
+  assert.deepEqual(composed,{purpose:'compose',input:{journal:'今天在湖边散步。'}});
+  assert.equal(stored,undefined,'Composing a draft does not persist memory');
+  assert.equal((await call(a,'/compose',{journal:''})).status,400);
   const sample = '合成样例：优先铁路';
   assert.equal((await call(a, '/remember', { preference: sample })).status, 201);
   assert(!JSON.stringify(stored).includes(sample));
@@ -58,6 +67,21 @@ test('deployed travel agents isolate callers, retain only encrypted reader sessi
   const readDiary = await call(b, '/plan', {task:'杭州一日游',includePreference:true});
   assert.equal((await readDiary.json()).preference,'我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。');
   assert.equal((await call(a, '/journal', {journal:diary})).status, 201, 'Existing grant permits another journal without a new request');
+  let generated;
+  b.GENERATE = async (purpose, input) => {
+    generated = {purpose,input};
+    granted = false;
+    return {title:'候选行程',body:'按偏好安排'};
+  };
+  const revokedInFlight = await call(b, '/plan', {task:'周末出行',generate:true});
+  assert.equal(revokedInFlight.status,403);
+  assert.equal(generated.purpose,'plan');
+  assert.equal(generated.input.preference,'我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。');
+  assert.deepEqual(await revokedInFlight.json(),{code:'MK_READ_NOT_AUTHORIZED'});
+  granted = true;
+  await call(a,'/journal',{journal:'今天去了杭州沿苏堤散步我通常优先坐高铁喜欢靠窗上午十一点以后出发'});
+  const fromSpeech=await call(b,'/plan',{task:'出行',includePreference:true});
+  assert.equal((await fromSpeech.json()).preference,'我通常优先坐高铁喜欢靠窗上午十一点以后出发。');
   granted = false;
   for (const handle of [session, null]) {
     const denied = await call(b, '/plan', { task: '行程' }, handle);

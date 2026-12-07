@@ -1,9 +1,11 @@
 package com.fxp.memorykit.travel;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -24,13 +26,21 @@ import java.util.concurrent.Executors;
 
 public final class TravelActivity extends Activity {
     private static final int CONSENT = 18;
+    private static final int MICROPHONE = 19;
 
-    private static final String[] CITIES = {"杭州", "苏州"};
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private MobileAgent agent;
     private boolean writer, busy, visible, recheck, planned;
-    private int city;
     private String draft = "", article = "", resumePath, resumeBody;
+    private String articleTitle = "",
+            entryId,
+            tripRequest = "",
+            itineraryTitle = "",
+            itineraryBody = "";
+    private VoiceInput voice;
+    private boolean listening;
+    private String voicePrefix = "";
+    private EditText inputEditor;
     private boolean needsConsent, offering;
     private String notice = "", recalled = "", pending, session;
     private int accent, ink, paper, tint, muted;
@@ -55,6 +65,30 @@ public final class TravelActivity extends Activity {
         ink = color(writer ? "#302921" : "#13363C");
         muted = color(writer ? "#655B50" : "#4D6969");
         agent = new MobileAgent(this);
+        voice =
+                new VoiceInput(
+                        this,
+                        new VoiceInput.Listener() {
+                            public void onState(boolean active, String message) {
+                                if (isDestroyed() || isFinishing()) return;
+                                listening = active;
+                                notice = message;
+                                draw();
+                            }
+
+                            public void onText(String text) {
+                                if (isDestroyed() || isFinishing()) return;
+                                String value = voicePrefix + text;
+                                int limit = writer ? 12000 : 4096;
+                                if (value.length() > limit) value = value.substring(0, limit);
+                                if (writer) draft = value;
+                                else tripRequest = value;
+                                if (inputEditor != null) {
+                                    inputEditor.setText(value);
+                                    inputEditor.setSelection(value.length());
+                                }
+                            }
+                        });
         network.execute(
                 () -> {
                     try {
@@ -65,12 +99,17 @@ public final class TravelActivity extends Activity {
                 });
         draft = getPreferences(0).getString("draft", "");
         article = getPreferences(0).getString("article", "");
+        articleTitle = getPreferences(0).getString("articleTitle", "");
+        entryId = getPreferences(0).getString("entryId", null);
+        tripRequest = getPreferences(0).getString("tripRequest", "");
         if (state != null) {
             resumePath = state.getString("resumePath");
             resumeBody = state.getString("resumeBody");
             draft = state.getString("draft", draft);
             article = state.getString("article", article);
-            city = state.getInt("city");
+            articleTitle = state.getString("articleTitle", articleTitle);
+            entryId = state.getString("entryId", entryId);
+            tripRequest = state.getString("tripRequest", tripRequest);
             pending = state.getString("pending");
         }
         getWindow().setStatusBarColor(paper);
@@ -105,9 +144,11 @@ public final class TravelActivity extends Activity {
         state.putString("pending", pending);
         state.putString("draft", draft);
         state.putString("article", article);
+        state.putString("articleTitle", articleTitle);
+        state.putString("entryId", entryId);
+        state.putString("tripRequest", tripRequest);
         state.putString("resumePath", resumePath);
         state.putString("resumeBody", resumeBody);
-        state.putInt("city", city);
     }
 
     @Override
@@ -124,6 +165,13 @@ public final class TravelActivity extends Activity {
     protected void onStop() {
         super.onStop();
         visible = false;
+        voice.cancel();
+        listening = false;
+        getPreferences(0)
+                .edit()
+                .putString("draft", draft)
+                .putString("tripRequest", tripRequest)
+                .apply();
         if (!writer) {
             recheck = session != null;
             planned = false;
@@ -136,6 +184,7 @@ public final class TravelActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        voice.close();
         network.shutdown();
     }
 
@@ -176,47 +225,15 @@ public final class TravelActivity extends Activity {
         b.setTextSize(16);
         b.setTextColor(primary ? Color.WHITE : accent);
         b.setBackground(bg(primary ? accent : tint, 10));
-        b.setEnabled(!busy);
+        b.setEnabled(!busy && (!listening || label.equals("结束口述")));
         b.setAlpha(busy ? .68f : 1f);
         b.setOnClickListener(v -> action.run());
         box.addView(b, new LinearLayout.LayoutParams(-1, dp(46)));
     }
 
-    private interface Selection {
-        void set(int n);
-    }
-
-    private void options(
-            LinearLayout box, String name, String[] values, int chosen, Selection pick) {
-        text(box, name, 14, muted, true);
-        gap(box, 5);
-        LinearLayout row = new LinearLayout(this);
-        box.addView(row);
-        for (int i = 0; i < values.length; i++) {
-            final int index = i;
-            Button v = new Button(this);
-            v.setAllCaps(false);
-            v.setPadding(0, 0, 0, 0);
-            v.setText(values[i]);
-            v.setTextSize(16);
-            v.setTextColor(i == chosen ? Color.WHITE : ink);
-            v.setSelected(i == chosen);
-            v.setEnabled(!busy);
-            v.setBackground(bg(i == chosen ? accent : tint, 8));
-            v.setOnClickListener(
-                    w -> {
-                        pick.set(index);
-                        notice = "";
-                        draw();
-                    });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(45), 1);
-            if (i > 0) lp.leftMargin = dp(7);
-            row.addView(v, lp);
-        }
-    }
-
     private void draw() {
         int pos = scroll.getScrollY();
+        inputEditor = null;
         scroll.removeAllViews();
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -232,7 +249,7 @@ public final class TravelActivity extends Activity {
             status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             gap(page, 12);
         }
-        if (needsConsent) {
+        if (needsConsent && !listening) {
             button(page, "设置出行偏好权限", false, this::offerConsent);
             gap(page, 9);
         }
@@ -259,62 +276,250 @@ public final class TravelActivity extends Activity {
     }
 
     private void journal() {
-        text(page, "把旅途写成故事", 31, ink, true);
+        text(page, "说说这次旅行", 31, ink, true);
         gap(page, 4);
-        text(page, "记下去过的地方、沿途的小事，还有下次想延续的习惯。", 15, muted, false);
+        text(page, "讲讲去了哪里、遇见什么，助手帮你写成一篇随记。", 15, muted, false);
         gap(page, 16);
-        if (!article.isEmpty()) {
-            LinearLayout story = stack(page, Color.WHITE, 16);
-            text(story, "我的旅行片段", 21, ink, true);
-            gap(story, 10);
-            text(story, article, 17, ink, false);
-            gap(page, 14);
-        }
         LinearLayout writing = stack(page, Color.WHITE, 14);
-        text(writing, "旅途随记", 14, muted, true);
-        EditText editor = new EditText(this);
-        editor.setContentDescription("旅途随记");
-        editor.setHint("例如：周六去了杭州，沿苏堤慢慢散步。我通常优先坐高铁，喜欢靠窗，上午十一点以后出发。");
-        editor.setTextSize(17);
-        editor.setTextColor(ink);
-        editor.setGravity(android.view.Gravity.TOP);
-        editor.setMinLines(4);
-        editor.setMaxLines(7);
-        editor.setText(draft);
-        editor.setEnabled(!busy);
-        editor.addTextChangedListener(
+        text(writing, "旅途片段", 14, muted, true);
+        inputEditor =
+                editor(
+                        writing,
+                        "旅途随记",
+                        draft,
+                        "例如：今天去了杭州，沿苏堤散步。最喜欢湖边那段安静的小路……",
+                        value -> draft = value);
+        gap(page, 10);
+        button(page, listening ? "结束口述" : "口述旅途", false, this::toggleVoice);
+        gap(page, 9);
+        button(page, busy ? "正在整理…" : "帮我写成随记", true, this::composeJournal);
+        if (!article.isEmpty()) {
+            gap(page, 18);
+            LinearLayout story = stack(page, Color.WHITE, 14);
+            text(story, "随记草稿", 14, muted, true);
+            editor(story, "随记标题", articleTitle, "给这篇随记起个名字", value -> articleTitle = value)
+                    .setSingleLine();
+            EditText body = editor(story, "随记正文", article, "", value -> article = value);
+            body.setMinLines(5);
+            body.setMaxLines(12);
+            gap(page, 12);
+            button(page, "保存随记", true, this::saveJournal);
+            gap(page, 8);
+            button(page, "分享随记", false, () -> share(articleTitle, article));
+            if (entryId != null) {
+                gap(page, 8);
+                button(
+                        page,
+                        "写下一篇",
+                        false,
+                        () -> {
+                            draft = "";
+                            article = "";
+                            articleTitle = "";
+                            entryId = null;
+                            notice = "";
+                            getPreferences(0)
+                                    .edit()
+                                    .remove("draft")
+                                    .remove("article")
+                                    .remove("articleTitle")
+                                    .remove("entryId")
+                                    .apply();
+                            draw();
+                        });
+            }
+        }
+        gap(page, 12);
+        button(page, "我的随记", false, this::openJournals);
+        gap(page, 8);
+        text(page, "语音在本机转写。整理文字由 BigModel 完成。", 12, muted, false);
+    }
+
+    private interface Changed {
+        void accept(String text);
+    }
+
+    private EditText editor(
+            LinearLayout box, String label, String value, String hint, Changed change) {
+        EditText edit = new EditText(this);
+        edit.setContentDescription(label);
+        edit.setHint(hint);
+        edit.setTextSize(17);
+        edit.setTextColor(ink);
+        edit.setGravity(android.view.Gravity.TOP);
+        edit.setMinLines(3);
+        edit.setMaxLines(7);
+        int limit =
+                label.equals("随记标题")
+                        ? 100
+                        : label.equals("随记正文") ? 16000 : label.equals("行程需求") ? 4096 : 12000;
+        edit.setFilters(
+                new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(limit)});
+        edit.setText(value);
+        edit.setEnabled(!busy && !listening);
+        edit.setSaveEnabled(false);
+        edit.addTextChangedListener(
                 new TextWatcher() {
                     public void beforeTextChanged(
                             CharSequence s, int start, int count, int after) {}
 
                     public void onTextChanged(CharSequence s, int start, int before, int count) {
-                        draft = s.toString();
+                        change.accept(s.toString());
                     }
 
                     public void afterTextChanged(Editable e) {}
                 });
-        writing.addView(editor, new LinearLayout.LayoutParams(-1, -2));
-        gap(page, 12);
-        button(page, busy ? "正在整理…" : "整理成游记", true, this::saveJournal);
+        box.addView(edit, new LinearLayout.LayoutParams(-1, -2));
+        return edit;
     }
 
-    private void saveJournal() {
+    private void toggleVoice() {
+        if (listening) {
+            voice.stop();
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MICROPHONE);
+            return;
+        }
+        voicePrefix = writer ? draft : tripRequest;
+        if (!voicePrefix.isEmpty() && !voicePrefix.endsWith("。")) voicePrefix += "。";
+        voice.start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(request, permissions, grants);
+        if (request != MICROPHONE) return;
+        if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) toggleVoice();
+        else {
+            notice = "麦克风未获准，仍可键盘输入。";
+            draw();
+        }
+    }
+
+    private void hideKeyboard() {
+        ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(scroll.getWindowToken(), 0);
+    }
+
+    private void composeJournal() {
         if (draft.trim().isEmpty()) {
-            notice = "先写下几个旅行片段吧。";
+            notice = "先说说这次旅行，或输入几个片段。";
             draw();
             return;
         }
         if (draft.length() > 12000) {
-            notice = "请把这篇随记控制在一万二千字以内。";
+            notice = "请把片段控制在一万二千字以内。";
             draw();
             return;
         }
-        ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
-                .hideSoftInputFromWindow(scroll.getWindowToken(), 0);
-        // Preserve the author's words. Local paragraphs are retained independently of sharing.
-        article = draft.trim().replaceAll("[\\t ]*\\n[\\t ]*", "\n\n");
-        getPreferences(0).edit().putString("draft", draft).putString("article", article).apply();
-        run("/journal", json("journal", article), null);
+        hideKeyboard();
+        getPreferences(0).edit().putString("draft", draft).apply();
+        run("/compose", json("journal", draft), null);
+    }
+
+    private void saveJournal() {
+        if (article.trim().isEmpty()) {
+            notice = "随记正文还没有内容。";
+            draw();
+            return;
+        }
+        hideKeyboard();
+        if (articleTitle.trim().isEmpty()) articleTitle = "旅行随记";
+        if (entryId == null) entryId = java.util.UUID.randomUUID().toString();
+        try {
+            JSONArray saved = new JSONArray(getPreferences(0).getString("entries", "[]"));
+            JSONArray updated = new JSONArray();
+            updated.put(
+                    new JSONObject()
+                            .put("id", entryId)
+                            .put("title", articleTitle)
+                            .put("body", article)
+                            .put("source", draft)
+                            .put("savedAt", System.currentTimeMillis()));
+            for (int i = 0; i < saved.length(); i++)
+                if (!entryId.equals(saved.getJSONObject(i).optString("id")))
+                    updated.put(saved.getJSONObject(i));
+            if (!getPreferences(0)
+                    .edit()
+                    .putString("entries", updated.toString())
+                    .putString("draft", draft)
+                    .putString("article", article)
+                    .putString("articleTitle", articleTitle)
+                    .putString("entryId", entryId)
+                    .commit()) throw new IllegalStateException("Local save failed");
+        } catch (Exception error) {
+            notice = "本机保存失败，请重试。";
+            draw();
+            return;
+        }
+        if (draft.trim().isEmpty()) {
+            notice = "随记已保存";
+            draw();
+            return;
+        }
+        // Store habits from the user's source, never from model-generated prose.
+        run("/journal", json("journal", draft), null);
+    }
+
+    private void openJournals() {
+        try {
+            JSONArray entries = new JSONArray(getPreferences(0).getString("entries", "[]"));
+            if (entries.length() == 0) {
+                notice = "还没有保存的随记。";
+                draw();
+                return;
+            }
+            String[] names = new String[entries.length()];
+            for (int i = 0; i < names.length; i++)
+                names[i] = entries.getJSONObject(i).optString("title", "旅行随记");
+            new AlertDialog.Builder(this)
+                    .setTitle("我的随记")
+                    .setItems(
+                            names,
+                            (dialog, index) -> {
+                                try {
+                                    JSONObject item = entries.getJSONObject(index);
+                                    String selectedId = item.getString("id");
+                                    Runnable open =
+                                            () -> {
+                                                entryId = selectedId;
+                                                draft = item.optString("source");
+                                                article = item.optString("body");
+                                                articleTitle = item.optString("title");
+                                                notice = "";
+                                                draw();
+                                            };
+                                    if (!draft.isEmpty() || !article.isEmpty()) {
+                                        new AlertDialog.Builder(this)
+                                                .setTitle("打开这篇随记？")
+                                                .setMessage("编辑区的当前草稿会被替换，请先保存需要保留的修改。")
+                                                .setPositiveButton("打开随记", (d, which) -> open.run())
+                                                .setNegativeButton("返回", null)
+                                                .show();
+                                    } else open.run();
+                                } catch (org.json.JSONException error) {
+                                    notice = "这篇随记暂时无法打开。";
+                                    draw();
+                                }
+                            })
+                    .setNegativeButton("返回", null)
+                    .show();
+        } catch (org.json.JSONException error) {
+            notice = "随记列表暂时无法打开。";
+            draw();
+        }
+    }
+
+    private void share(String title, String body) {
+        Intent intent =
+                new Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, title)
+                        .putExtra(Intent.EXTRA_TEXT, title + "\n\n" + body);
+        startActivity(Intent.createChooser(intent, "分享文字"));
     }
 
     private void offerConsent() {
@@ -330,7 +535,7 @@ public final class TravelActivity extends Activity {
                 .setNegativeButton(
                         "暂时不用",
                         (d, which) -> {
-                            notice = writer ? "游记已保存在本机。" : "可稍后在隐私与记忆权限中设置。";
+                            notice = writer ? "随记已保存在本机。" : "可稍后在隐私与记忆权限中设置。";
                             draw();
                         })
                 .setOnDismissListener(d -> offering = false)
@@ -338,43 +543,43 @@ public final class TravelActivity extends Activity {
     }
 
     private void planner() {
-        text(page, "周末一日游", 31, ink, true);
-        gap(page, 3);
-        text(page, "选一个目的地，按你的出行习惯安排一天。", 15, muted, false);
+        text(page, "下一站，去哪里？", 30, ink, true);
+        gap(page, 4);
+        text(page, "说说目的地、同行的人和想怎么玩，助手来安排。", 15, muted, false);
         gap(page, 15);
-        LinearLayout destination = stack(page, Color.WHITE, 14);
-        options(
-                destination,
-                "目的地",
-                CITIES,
-                city,
-                i -> {
-                    city = i;
-                    planned = false;
-                    recalled = "";
-                });
-        gap(page, 12);
-        if (planned) {
-            LinearLayout route = stack(page, color("#DCEBE4"), 15);
-            text(route, CITIES[city] + " · 一日路线", 22, ink, true);
-            gap(route, 8);
-            text(route, "交通安排", 14, accent, true);
-            text(route, recalled.isEmpty() ? "按常规交通安排出发。" : recalled, 17, ink, true);
-            gap(route, 10);
-            text(
-                    route,
-                    city == 0 ? "抵达后　湖滨步行 → 苏堤\n傍晚　　北山街看西湖日落" : "抵达后　平江路步行 → 拙政园\n傍晚　　山塘街沿河散步",
-                    15,
-                    ink,
-                    false);
-            text(route, recalled.isEmpty() ? "本次未找到出行偏好" : "已参考你以往的出行习惯", 13, accent, false);
-            gap(page, 12);
-        }
+        LinearLayout request = stack(page, Color.WHITE, 14);
+        text(request, "这次出行", 14, muted, true);
+        inputEditor =
+                editor(
+                        request,
+                        "行程需求",
+                        tripRequest,
+                        "例如：周末带父母去杭州两天，想逛西湖和博物馆，不要安排太赶。",
+                        value -> tripRequest = value);
+        gap(page, 10);
+        button(page, listening ? "结束口述" : "口述出行需求", false, this::toggleVoice);
+        gap(page, 9);
         button(page, busy ? "正在规划…" : "生成我的行程", true, () -> plan(true));
+        if (planned) {
+            gap(page, 18);
+            LinearLayout route = stack(page, color("#DCEBE4"), 15);
+            text(route, itineraryTitle.isEmpty() ? "这次的行程" : itineraryTitle, 23, ink, true);
+            gap(route, 10);
+            if (!recalled.isEmpty()) {
+                text(route, "参考你的出行习惯", 13, accent, true);
+                text(route, recalled, 15, ink, false);
+                gap(route, 12);
+            }
+            text(route, itineraryBody, 16, ink, false);
+            gap(page, 10);
+            button(page, "分享行程", false, () -> share(itineraryTitle, itineraryBody));
+        }
         if (session != null) {
-            gap(page, 8);
+            gap(page, 9);
             button(page, "更新当前行程", false, () -> plan(false));
         }
+        gap(page, 10);
+        text(page, "文字需求和获准的偏好交给 BigModel 生成路线建议。", 12, muted, false);
     }
 
     private JSONObject json(String key, Object value) {
@@ -400,10 +605,18 @@ public final class TravelActivity extends Activity {
 
     private void plan(boolean fresh) {
         if (busy) return;
-        JSONObject body = json("task", "请帮我规划" + CITIES[city] + "周末一日游。");
+        if (tripRequest.trim().isEmpty()) {
+            notice = "先说说想去哪里、去几天吧。";
+            draw();
+            return;
+        }
+        hideKeyboard();
+        getPreferences(0).edit().putString("tripRequest", tripRequest).apply();
+        JSONObject body = json("task", tripRequest);
         try {
             body.put("keepSession", fresh);
             body.put("includePreference", true);
+            body.put("generate", true);
         } catch (org.json.JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -456,7 +669,7 @@ public final class TravelActivity extends Activity {
         if (code == 403) {
             planned = false;
             recalled = "";
-            notice = writer ? "游记已保存在本机，出行偏好尚未同步。" : "出行偏好不可用，请重新设置权限。";
+            notice = writer ? "随记已保存在本机，出行偏好尚未同步。" : "出行偏好不可用，请重新设置权限。";
             resumePath = path;
             resumeBody = input.toString();
             needsConsent = true;
@@ -469,7 +682,8 @@ public final class TravelActivity extends Activity {
             return;
         }
         if (data == null || code < 200 || code >= 300) {
-            notice = "服务暂不可用，请重试。";
+            String failure = data == null ? "" : data.optString("code");
+            notice = failure.startsWith("MODEL_") ? "整理服务暂不可用，输入已保留，可以稍后重试。" : "服务暂不可用，请重试。";
             return;
         }
         if (path.equals("/authorize")) {
@@ -479,9 +693,14 @@ public final class TravelActivity extends Activity {
             } catch (ActivityNotFoundException e) {
                 notice = "请先安装 MemoryKit";
             }
+        } else if (path.equals("/compose")) {
+            articleTitle = data.optString("title");
+            article = data.optString("body");
+            entryId = null;
+            notice = "随记已整理好，可以修改后保存。";
         } else if (path.equals("/journal")) {
             needsConsent = false;
-            notice = data.optBoolean("remembered") ? "游记已保存 · 下次出行会记得你的习惯" : "游记已保存";
+            notice = data.optBoolean("remembered") ? "随记已保存 · 下次出行会记得你的习惯" : "随记已保存";
 
         } else {
             if (handle == null && !"fresh".equals(reply.optString("mode"))) {
@@ -494,6 +713,13 @@ public final class TravelActivity extends Activity {
                 return;
             }
             needsConsent = false;
+            JSONObject itinerary = data.optJSONObject("itinerary");
+            if (itinerary == null) {
+                notice = "行程生成服务暂不可用，请稍后重试。";
+                return;
+            }
+            itineraryTitle = itinerary.optString("title");
+            itineraryBody = itinerary.optString("body");
             planned = true;
             recalled = data.optString("preference");
             notice = "";
@@ -518,7 +744,7 @@ public final class TravelActivity extends Activity {
                 draw();
             }
         } else {
-            notice = writer ? "游记已保存在本机。" : "本次未使用出行偏好。";
+            notice = writer ? "随记已保存在本机。" : "本次未使用出行偏好。";
             draw();
         }
     }
