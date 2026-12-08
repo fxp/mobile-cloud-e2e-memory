@@ -321,3 +321,74 @@ test('15. 磁盘上仍然没有明文', async () => {
   ).trim();
   assert.equal(hits, '', '密文目录里不应出现明文');
 });
+test('16. 标准标注跨 Agent 读取且仅在密文中保存', async () => {
+  const owner = await ownerLogin();
+  const a = await agentLogin('agent-a');
+  const b = await agentLogin('agent-b');
+  const type = 'mk.type.context.project';
+  await grant(owner, 'agent-a', type, false, true);
+  await grant(owner, 'agent-b', type, true, false);
+  const annotations = {
+    provenance: { sourceKind: 'document', sourceRef: 'private-project-note-314159' },
+    temporal: { observedAt: '2026-12-01T09:00:00+08:00', validFrom: '2026-12-01T00:00:00+08:00' },
+    confidence: 0.8,
+    evidence: [{ ref: 'private-evidence-271828', span: 'paragraph:3' }],
+  };
+  const saved = await call('POST', '/v1/mk/memories', { token: a,
+    body: { type, content: '项目里程碑已调整', annotations } });
+  assert.equal(saved.status, 201, JSON.stringify(saved.body));
+  assert.equal(saved.body.schema, 'memorykit/2');
+  const detail = await call('GET', `/v1/mk/memories/${saved.body.id}`, { token: b });
+  assert.equal(detail.status, 200, JSON.stringify(detail.body));
+  assert.deepEqual(detail.body.annotations, annotations);
+  assert.equal(detail.body.content, '项目里程碑已调整');
+  const list = await call('GET', `/v1/mk/memories?type=${type}`, { token: b });
+  assert.ok(list.body.items.some(item => item.id === saved.body.id));
+  assert.ok(!JSON.stringify(list.body).includes('private-evidence-271828'));
+  const schema = await call('GET', '/v1/mk/schema', { token: b });
+  assert.equal(schema.body.properties.schema.const, 'memorykit/2');
+  const objects = path.join(tmp, 'objects');
+  const all = fs.readdirSync(objects, { recursive: true }).filter(file => file.endsWith('.json'));
+  assert.ok(all.length);
+  for (const file of all) {
+    const bytes = fs.readFileSync(path.join(objects, file), 'utf8');
+    assert.ok(!bytes.includes('private-project-note-314159'));
+    assert.ok(!bytes.includes('private-evidence-271828'));
+  }
+});
+
+test('17. 非法时间和置信度不能写入', async () => {
+  const a = await agentLogin('agent-a');
+  for (const annotations of [
+    { temporal: { validFrom: '2026-12-02T00:00:00Z', validUntil: '2026-12-01T00:00:00Z' } },
+    { temporal: { observedAt: '2026-02-30T00:00:00Z' } },
+    { confidence: 1.1 },
+    { provenance: { sourceKind: 'confirmed_by_user' } },
+  ]) {
+    const result = await call('POST', '/v1/mk/memories', { token: a,
+      body: { type: 'mk.type.context.project', content: 'x', annotations } });
+    assert.equal(result.status, 400);
+    assert.equal(result.body.code, 'MK_INVALID_ANNOTATIONS');
+  }
+});
+
+test('18. 已存储的 v1 密文记忆继续可读', async () => {
+  const b = await agentLogin('agent-b');
+  const who = await call('GET', '/v1/whoami', { token: b });
+  const userId = who.body.userId;
+  const memoryId = 'mem_' + require('crypto').randomBytes(12).toString('hex');
+  const type = 'mk.type.preference.travel';
+  const record = require('../lib/crypto').encryptMemory({
+    userId, spaceId: 'user', memoryId, plaintext: '旧版明文内容',
+  });
+  record.meta = { schema: 'memorykit/v1', type, agentId: 'agent-a', createdAt: new Date().toISOString() };
+  const key = `u/${Buffer.from(userId).toString('base64url')}/s/${Buffer.from('user').toString('base64url')}/${memoryId}.json`;
+  await new (require('../lib/local-store').LocalStore)(tmp).put(key, JSON.stringify(record));
+  const owner = await ownerLogin();
+  await grant(owner, 'agent-b', type, true, false);
+  const read = await call('GET', `/v1/mk/memories/${memoryId}`, { token: b });
+  assert.equal(read.status, 200, JSON.stringify(read.body));
+  assert.equal(read.body.content, '旧版明文内容');
+  assert.equal(read.body.schema, 'memorykit/v1');
+  assert.equal(read.body.annotations, undefined);
+});

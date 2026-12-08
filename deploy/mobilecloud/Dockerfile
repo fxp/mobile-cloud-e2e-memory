@@ -1,6 +1,8 @@
 FROM node:24-bookworm-slim
 WORKDIR /opt/memorykit
 COPY lib/envelope-vault.js lib/memory-types.json lib/owner-account.js lib/consent.js ./lib/
+COPY lib/memory-schema.js ./lib/
+COPY schemas/memorykit-2.schema.json ./schemas/
 COPY app/memorykit/ ./app/memorykit/
 COPY deploy/mobilecloud/service.js ./deploy/mobilecloud/
 RUN mkdir -p /var/lib/memorykit && chown node:node /var/lib/memorykit

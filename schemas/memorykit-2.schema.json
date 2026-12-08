@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://memorykit.xiaopingfeng.com/v1/mk/schema",
+  "title": "MemoryKit encrypted memory record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "content",
+    "annotations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "memorykit/2"
+    },
+    "content": {
+      "type": "string",
+      "minLength": 1,
+      "x-maxBytes": 65536
+    },
+    "annotations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provenance"
+      ],
+      "properties": {
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sourceKind"
+          ],
+          "properties": {
+            "sourceKind": {
+              "enum": [
+                "agent_entry",
+                "user_statement",
+                "tool_result",
+                "document",
+                "agent_inference",
+                "import"
+              ]
+            },
+            "sourceRef": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          }
+        },
+        "temporal": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "observedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "validFrom": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "validUntil": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "span": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

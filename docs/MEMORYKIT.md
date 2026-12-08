@@ -55,7 +55,9 @@ v1 目录（`GET /v1/mk/types`）：
 
 ## 4. 记录模型
 
-存储对象（落盘即密文，`meta` 为明文元数据）：
+新写入的记录使用 [`memorykit/2` 明文 schema](MEMORY-SCHEMA-RESEARCH.md)，将正文与来源、证据、时间和可选置信度一起加密。旧的 `memorykit/v1` 正文记录仍可读取。`GET /v1/mk/schema` 提供可机读 JSON Schema，`GET /v1/mk/types` 的 `recordSchema` 指向当前写入版本；`schema: memorykit/v1` 仍表示类型目录版本。
+
+以下是历史 v1 存储对象示意（落盘即密文，`meta` 为明文元数据）：
 
 ```json
 {
@@ -161,7 +163,8 @@ v1 目录（`GET /v1/mk/types`）：
 | PUT | `/v1/mk/grants` | owner | `{agent_id,type,read,write,expires_in}` |
 | DELETE | `/v1/mk/grants` | owner | `{agent_id,type}` 撤销 |
 | DELETE | `/v1/mk/agents/:agentId/grants` | owner | 撤销该 Agent 全部授权（v1.1） |
-| POST | `/v1/mk/memories` | Agent | `{type,content,tags,metadata}` → 201 |
+| GET | `/v1/mk/schema` | 任意登录 | 当前明文记录的 JSON Schema |
+| POST | `/v1/mk/memories` | Agent | `{type,content,tags,metadata,annotations}` → 201 |
 | GET | `/v1/mk/memories?type=` | Agent | 仅返回已授权类型 |
 | GET | `/v1/mk/memories/:id` | Agent | 需该类型 read |
 | DELETE | `/v1/mk/memories/:id` | Agent | 需该类型 write |
@@ -216,5 +219,5 @@ npm run test:memorykit:remote   # 17 passed（部署后远程）
 
 ## 11. 版本与演进
 
-- `schema: memorykit/v1`，与 v1 存储格式兼容（同一个存储适配器、同一套密钥派生）。
+- 类型目录保持 `schema: memorykit/v1`；新记录为 `memorykit/2`，同一存储和密钥派生可读取旧记录。详见[标注研究与字段契约](MEMORY-SCHEMA-RESEARCH.md)。
 - 待办：锚点分页与增量同步、订阅/回调（对应 HKObserverQuery）、按标签的二级过滤、授权代际（grant revision）与设备级撤销、把 `meta.type` 一并加密。

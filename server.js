@@ -247,8 +247,14 @@ async function handle(req, res, pairing) {
     authenticate(req);
     return send(res, 200, {
       schema: 'memorykit/v1',
+      recordSchema: require('./lib/memory-schema').VERSION,
       types: memorykit.typeCatalog(),
     });
+  }
+
+  if (method === 'GET' && path === '/v1/mk/schema') {
+    authenticate(req);
+    return send(res, 200, require('./lib/memory-schema').schema);
   }
 
   if (path === requestPath || path.startsWith(requestPath + '/')) {
@@ -368,6 +374,7 @@ async function handle(req, res, pairing) {
       content: body.content,
       tags: body.tags,
       metadata: body.metadata,
+      annotations: body.annotations,
     });
     return send(res, 201, out);
   }
