@@ -1,0 +1,14 @@
+{
+  "lib/self-service.js": "36d2012212f5ff176e7bd283b662cdaec4f117185d7081273c73952d720f1b4b",
+  "lib/cloud-envelope.js": "b272d091e64684187a2d3cc7195ad17a3184f1ac611f807b375786c9949f63e0",
+  "lib/envelope-vault.js": "6a2b3d6e960b4834f38cc61a553bc377a5aa0418311f661c06bf17ac75fadf54",
+  "lib/tenant-vaults.js": "15719143e23baf86e880467238b5f150d791a358d4edff367a813e48543126e5",
+  "lib/sms-provider.js": "5065e20e335529732a479f93804faa1748b8e499cbb7191828b041ccddf2d07c",
+  "lib/memory-schema.js": "45f2203fad37b4fb5b863dacdbdfe1e83721aa89d70ac5a1e94a75e161666aaa",
+  "schemas/memorykit-2.schema.json": "c3fc13c4574283dc7c8f33366294d18523187fbe8e1494c9b55a7c382048c911",
+  "deploy/cloudflare/agents/worker.mjs": "c1c1f00cac615c9b161bfea0c8ded615406137237b72d9e4a00e0a9afbb6a151",
+  "deploy/mobilecloud/agents/enrollment.mjs": "87428a725477c9e29292a9f1f21c5917779262c6c85df16a785767d264980a71",
+  "deploy/mobilecloud/agents/mobile.mjs": "7229b08561546075ee3dad0aff07a37a2a137a0baa705b4c22dfb280fb49fb8d",
+  "test/fixtures/self-service-http.mjs": "854a1332346d1b5e45b7f296049f0707b7bb6d86e49ae6d7b6238921d36e34b8",
+  "android/app/src/androidTest/java/com/fxp/memorykit/OnboardingFlow.java": "ca18d5db7df5fa25882dc7c9634572b0db550f471dd32d1ccd1a8cf8ab0bce23"
+}

@@ -17,7 +17,7 @@ export function mobileEndpoint(env, clients, database, worker) {
     const role = env.AGENT_ID;
     try {
       if (!packet || !/^[0-9a-f]{32}$/.test(packet.id) || !/^[A-Za-z0-9_-]{16}$/.test(packet.iv)) return denied();
-      client = Object.hasOwn(clients, packet.id) && clients[packet.id];
+      client = typeof clients === 'function' ? clients(packet.id) : Object.hasOwn(clients, packet.id) && clients[packet.id];
       if (!client) return denied();
       const bytes = decode(packet.box);
       const cipher = createDecipheriv('aes-256-gcm', decode(client.request), decode(packet.iv));
@@ -34,9 +34,10 @@ export function mobileEndpoint(env, clients, database, worker) {
     if (!paths.includes(payload.path)) return denied();
     const headers = { Authorization: 'Bearer ' + env.INVOKE_KEY, 'Content-Type': 'application/json' };
     if (payload.session) headers['X-Agent-Session'] = payload.session;
+    const clientEnv = client.credential ? { ...env, USER_CREDENTIAL: client.credential, USER_ID: client.userId } : env;
     const response = await worker.fetch(new Request('http://agent.internal' + payload.path, {
       method: 'POST', headers, body: JSON.stringify(payload.body),
-    }), env);
+    }), clientEnv);
     const mode = response.headers.get('X-Agent-Session-Mode');
     console.info(role, 'mobile', payload.path, response.status, mode || '-');
     const result = { status: response.status, mode, body: await response.json() };

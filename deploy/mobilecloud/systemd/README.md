@@ -65,6 +65,7 @@ for role in agent-a agent-b; do
 done
 set -o pipefail
 COPYFILE_DISABLE=1 tar czf - deploy/mobilecloud/agents/service.mjs deploy/mobilecloud/agents/mobile.mjs deploy/mobilecloud/agents/generate.mjs \
+  deploy/mobilecloud/agents/enrollment.mjs \
   deploy/cloudflare/agents/worker.mjs lib/cloud-envelope.js lib/memory-schema.js schemas/memorykit-2.schema.json \
   deploy/mobilecloud/systemd/memorykit-agent@.service deploy/mobilecloud/systemd/install-agents \
   -C "$profile" agent-a/invoke.key agent-a/pairing.key agent-a/travel.public.pem \
@@ -117,3 +118,7 @@ df -h /srv/memorykit/vault
 LUKS 解锁文件由 ECS 的 root 持有，以便启动时自动解锁。数据卷镜像单独流出时仍是密文；包含整台系统盘的快照也可能包含解锁文件，因此要保护整机快照和备份。可解锁卷的管理员能查看授权、类别等元数据。记忆正文还有独立的 Agent 信封加密，Vault 的系统用户无法读取 B 的私钥。同机 root 可以访问 B 的凭据和进程内存，因此 root 属于信任边界。A 加密前、B 解密后都能处理正文；两个公开 Agent 域名的 Cloudflare 边缘会终止 TLS，可见调用方提交的偏好和返回的规划结果。需要避开边缘时，可信调用方可通过已验证主机密钥的 SSH 通道转发两个回环端口，向回环地址发起带同一调用凭据的请求。
 
 备份前停止 Vault 并卸载卷，复制关闭的 LUKS 镜像，或使用能保证 SQLite 一致性的备份流程。将恢复所需的卷解锁文件、所有者配置和 Agent 密钥分别加密保管。恢复旧授权数据后，应在开放入口前作废旧会话、核对撤销记录并重新应用撤销。
+
+## 手机号自助登记
+
+新用户无需管理员逐台生成配对文件。先按 [自助登记部署与操作手册](../../../docs/SELF-SERVICE-ONBOARDING.md)部署相同版本的 Vault、A/B 和入口，配置真实短信应用并生成公开登记公钥，再分发三个 App。旧的单所有者账号仍可使用；手机号用户的数据存入各自独立的 Vault 文件。

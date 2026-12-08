@@ -8,7 +8,7 @@ const fail = (status, code) => { throw Object.assign(new Error(code), { status, 
 
 // Only the reader can open these short-lived handles. The invocation credential cannot decrypt one.
 function sessionKey(env) {
-  return hkdfSync('sha256', env.PAIRING_KEY, 'memorykit/agent-b', 'session-handle/v1', 32);
+  return hkdfSync('sha256', env.PAIRING_KEY, 'memorykit/agent-b' + (env.USER_CREDENTIAL ? ':' + digest(env.USER_CREDENTIAL).toString('hex') : ''), 'session-handle/v1', 32);
 }
 function wrapSession(env, token) {
   const iv = randomBytes(12);
@@ -74,14 +74,14 @@ async function perform(env, path, input, token) {
       && !/不喜欢|不想|不再|不要/.test(s));
     if (!habits.length) return { remembered: false };
     const preference = habits.join('。') + '。';
-    const record = envelope.seal(type, preference, env.CONTENT_KEY);
+    const record = envelope.seal(type, preference, env.CONTENT_KEY, undefined, env.USER_ID);
     const stored = await vault(env, memories, token, record);
     return { id: stored.id, remembered: true };
   }
   if (path === '/remember') {
     if (typeof input.preference !== 'string' || !input.preference.trim() || Buffer.byteLength(input.preference) > 65536)
       fail(400, 'INVALID_PREFERENCE');
-    const record = envelope.seal(type, input.preference, env.CONTENT_KEY);
+    const record = envelope.seal(type, input.preference, env.CONTENT_KEY, undefined, env.USER_ID);
     const stored = await vault(env, memories, token, record);
     return { id: stored.id };
   }
@@ -91,7 +91,7 @@ async function perform(env, path, input, token) {
   if (items.length) {
     const id = items[0].id;
     const record = await vault(env, memories + '/' + encodeURIComponent(id), token);
-    preference = envelope.open(record, type, id, env.CONTENT_KEY);
+    preference = envelope.open(record, type, id, env.CONTENT_KEY, env.USER_ID);
   }
   const result = preference
     ? { recalled: true, message: input.task + ' · 规划时采用的出行偏好：' + preference,
@@ -125,12 +125,16 @@ export default {
       const handle = req.headers.get('X-Agent-Session');
       if ((handle && path !== '/plan' && path !== '/session/close') || (!handle && path === '/session/close'))
         fail(400, 'INVALID_SESSION_USE');
-      const token = handle ? unwrapSession(env, handle) : (await vault(env, '/v1/auth/login', null, {
-        agent_id: env.AGENT_ID, pairing_key: env.PAIRING_KEY,
-      })).token;
+      if (env.USER_CREDENTIAL && !/^u_[a-f0-9]{20}$/.test(env.USER_ID || '')) fail(503, 'USER_CONTEXT_REQUIRED');
+      const authenticated = handle ? null : await vault(env, env.USER_CREDENTIAL ? '/v1/auth/device-login' : '/v1/auth/login', null, {
+        agent_id: env.AGENT_ID, pairing_key: env.PAIRING_KEY, ...(env.USER_CREDENTIAL && { credential: env.USER_CREDENTIAL }),
+      });
+      const token = handle ? unwrapSession(env, handle) : authenticated.token;
       headers['X-Agent-Session-Mode'] = handle ? 'resumed' : 'fresh';
       let keep = false;
       try {
+      if (authenticated && env.USER_ID && authenticated.userId !== env.USER_ID) fail(401, 'USER_CONTEXT_MISMATCH');
+
         const result = await perform(env, path, input, token);
         if (path === '/plan' && !handle && input.keepSession === true) {
           result.session = wrapSession(env, token);

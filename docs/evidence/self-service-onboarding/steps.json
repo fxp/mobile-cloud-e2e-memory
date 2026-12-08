@@ -1,0 +1,23 @@
+{
+  "kind": "isolated-local-fixture",
+  "offsetSeconds": {
+    "start": 0.2859999999636784,
+    "phone-login": 1.1949999999487773,
+    "wrong-code-denied": 2.3399999999674037,
+    "writer-consent": 3.2179999999934807,
+    "writer-enrolled": 4.364999999990687,
+    "two-writes": 5.567999999970198,
+    "planner-consent": 18.339999999967404,
+    "first-recall": 7.900999999954365,
+    "new-session-recall": 8.802999999956228,
+    "grant-revoked": 10.21999999997206,
+    "old-session-denied": 10.994999999995343,
+    "fresh-session-denied": 12.127999999909662,
+    "second-user-empty": 14.011999999987893,
+    "tenant-isolation": 19.811999999918044,
+    "device-listed": 21.23699999996461,
+    "device-removed": 22.385999999940395,
+    "device-agent-denied": 23.453999999910593,
+    "end": 24.054999999934807
+  }
+}

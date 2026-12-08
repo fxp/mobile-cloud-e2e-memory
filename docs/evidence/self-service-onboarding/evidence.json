@@ -1,0 +1,319 @@
+{
+  "kind": "isolated-local-fixture",
+  "realSms": false,
+  "realModel": false,
+  "userCount": 2,
+  "devices": [
+    {
+      "active": false
+    }
+  ],
+  "users": [
+    {
+      "label": "test-user-1",
+      "memoryCount": 2,
+      "allEncrypted": true,
+      "grants": [
+        {
+          "agent": "agent-a",
+          "type": "mk.type.preference.travel",
+          "read": false,
+          "write": true
+        },
+        {
+          "agent": "agent-b",
+          "type": "mk.type.preference.travel",
+          "read": false,
+          "write": false
+        }
+      ]
+    },
+    {
+      "label": "test-user-2",
+      "memoryCount": 0,
+      "allEncrypted": true,
+      "grants": [
+        {
+          "agent": "agent-b",
+          "type": "mk.type.preference.travel",
+          "read": true,
+          "write": false
+        }
+      ]
+    }
+  ],
+  "receipts": [
+    {
+      "actor": "kit",
+      "path": "/v1/phone/challenges",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/phone/verify",
+      "status": 401
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/phone/verify",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/devices",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/enroll",
+      "status": 201
+    },
+    {
+      "actor": "agent-a",
+      "path": "/enroll",
+      "status": 201
+    },
+    {
+      "actor": "agent-a",
+      "operation": "/compose",
+      "status": 200,
+      "mode": "fresh"
+    },
+    {
+      "actor": "agent-a",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "agent-a",
+      "operation": "/journal",
+      "status": 201,
+      "mode": "fresh"
+    },
+    {
+      "actor": "agent-a",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "agent-a",
+      "operation": "/journal",
+      "status": 201,
+      "mode": "fresh"
+    },
+    {
+      "actor": "agent-a",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/devices",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/enroll",
+      "status": 201
+    },
+    {
+      "actor": "agent-b",
+      "path": "/enroll",
+      "status": 201
+    },
+    {
+      "actor": "agent-b",
+      "operation": "/plan",
+      "status": 200,
+      "mode": "fresh"
+    },
+    {
+      "actor": "agent-b",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "agent-b",
+      "operation": "/session/close",
+      "status": 200,
+      "mode": "resumed"
+    },
+    {
+      "actor": "agent-b",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "agent-b",
+      "operation": "/plan",
+      "status": 200,
+      "mode": "fresh"
+    },
+    {
+      "actor": "agent-b",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/types",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/agents",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/grants",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/types",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/agents",
+      "status": 200
+    },
+    {
+      "actor": "agent-b",
+      "operation": "/plan",
+      "status": 403,
+      "mode": "resumed"
+    },
+    {
+      "actor": "agent-b",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "agent-b",
+      "operation": "/session/close",
+      "status": 200,
+      "mode": "resumed"
+    },
+    {
+      "actor": "agent-b",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "agent-b",
+      "operation": "/plan",
+      "status": 403,
+      "mode": "fresh"
+    },
+    {
+      "actor": "agent-b",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/types",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/agents",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/auth/logout",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/phone/challenges",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/phone/verify",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/types",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/agents",
+      "status": 200
+    },
+    {
+      "actor": "agent-b",
+      "operation": "/plan",
+      "status": 401,
+      "mode": null
+    },
+    {
+      "actor": "agent-b",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/devices",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/enroll",
+      "status": 201
+    },
+    {
+      "actor": "agent-b",
+      "path": "/enroll",
+      "status": 201
+    },
+    {
+      "actor": "agent-b",
+      "operation": "/plan",
+      "status": 200,
+      "mode": "fresh"
+    },
+    {
+      "actor": "agent-b",
+      "path": "/mobile",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/types",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/mk/agents",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/devices",
+      "status": 200
+    },
+    {
+      "actor": "kit",
+      "path": "/v1/devices/:id",
+      "status": 200
+    },
+    {
+      "actor": "agent-b",
+      "operation": "/plan",
+      "status": 401,
+      "mode": "resumed"
+    },
+    {
+      "actor": "agent-b",
+      "path": "/mobile",
+      "status": 200
+    }
+  ]
+}
