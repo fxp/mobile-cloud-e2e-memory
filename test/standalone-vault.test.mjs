@@ -51,6 +51,8 @@ test('standalone vault persists only envelopes and enforces live consent after r
   const reader = () => api('/v1/auth/login', 200, null, { agent_id: 'agent-b', pairing_key: secret('agent-b/pairing.key') });
   const owner = await api('/v1/owner/login', 200, null, JSON.parse(secret('owner-login.json')));
   const writer = await api('/v1/auth/login', 200, null, { agent_id: 'agent-a', pairing_key: secret('agent-a/pairing.key') });
+  assert.equal((await api('/v1/mk/types', 200, writer.token)).recordSchema, 'memorykit/2');
+  assert.equal((await api('/v1/mk/schema', 200, writer.token)).properties.schema.const, 'memorykit/2');
   const oldReader = await reader();
   await api(list + '?type=' + type, 403, oldReader.token);
   let readRequest;
