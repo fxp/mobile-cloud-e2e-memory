@@ -27,6 +27,9 @@ import java.util.concurrent.Executors;
 public final class TravelActivity extends Activity {
     private static final int CONSENT = 18;
     private static final int MICROPHONE = 19;
+    private static final int ENROLLMENT = 20;
+    private boolean connecting, needsConnection, connectionHadIdentity;
+    private String connectionUser;
 
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private MobileAgent agent;
@@ -46,6 +49,42 @@ public final class TravelActivity extends Activity {
     private int accent, ink, paper, tint, muted;
     private LinearLayout page;
     private ScrollView scroll;
+
+    private android.content.SharedPreferences localPreferences() {
+        String uid = agent.userId();
+        return uid == null ? super.getPreferences(0) : getSharedPreferences("travel." + uid, 0);
+    }
+
+    private void restoreLocal() {
+        android.content.SharedPreferences p = localPreferences();
+        draft = p.getString("draft", "");
+        article = p.getString("article", "");
+        articleTitle = p.getString("articleTitle", "");
+        entryId = p.getString("entryId", null);
+        tripRequest = p.getString("tripRequest", "");
+    }
+
+    private void connectMemoryKit() {
+        if (busy || connecting) return;
+        try {
+            connectionUser = agent.userId();
+            connectionHadIdentity = agent.enrolled();
+            JSONObject prepared = agent.prepareEnrollment();
+            connecting = true;
+            MemoryKit.requestEnrollment(
+                    this,
+                    getString(R.string.memorykit_package),
+                    getString(R.string.role),
+                    prepared.getString("id"),
+                    prepared.getString("box"),
+                    ENROLLMENT);
+        } catch (Exception error) {
+            connecting = false;
+            agent.cancelEnrollment();
+            notice = "请先安装同一发行方的 MemoryKit，再连接记忆。";
+            draw();
+        }
+    }
 
     private int dp(int n) {
         return Math.round(n * getResources().getDisplayMetrics().density);
@@ -97,12 +136,15 @@ public final class TravelActivity extends Activity {
                         /* A request reports an unavailable enrollment. */
                     }
                 });
-        draft = getPreferences(0).getString("draft", "");
-        article = getPreferences(0).getString("article", "");
-        articleTitle = getPreferences(0).getString("articleTitle", "");
-        entryId = getPreferences(0).getString("entryId", null);
-        tripRequest = getPreferences(0).getString("tripRequest", "");
+        draft = localPreferences().getString("draft", "");
+        article = localPreferences().getString("article", "");
+        articleTitle = localPreferences().getString("articleTitle", "");
+        entryId = localPreferences().getString("entryId", null);
+        tripRequest = localPreferences().getString("tripRequest", "");
         if (state != null) {
+            connecting = state.getBoolean("connecting");
+            connectionHadIdentity = state.getBoolean("connectionHadIdentity");
+            connectionUser = state.getString("connectionUser");
             resumePath = state.getString("resumePath");
             resumeBody = state.getString("resumeBody");
             draft = state.getString("draft", draft);
@@ -141,6 +183,9 @@ public final class TravelActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putBoolean("connecting", connecting);
+        state.putBoolean("connectionHadIdentity", connectionHadIdentity);
+        state.putString("connectionUser", connectionUser);
         state.putString("pending", pending);
         state.putString("draft", draft);
         state.putString("article", article);
@@ -167,7 +212,7 @@ public final class TravelActivity extends Activity {
         visible = false;
         voice.cancel();
         listening = false;
-        getPreferences(0)
+        localPreferences()
                 .edit()
                 .putString("draft", draft)
                 .putString("tripRequest", tripRequest)
@@ -249,6 +294,12 @@ public final class TravelActivity extends Activity {
             status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             gap(page, 12);
         }
+        if (BuildConfig.SELF_SERVICE
+                && (needsConnection || !agent.enrolled() || agent.userId() == null)
+                && !listening) {
+            button(page, "连接 MemoryKit", true, this::connectMemoryKit);
+            gap(page, 9);
+        }
         if (needsConsent && !listening) {
             button(page, "设置出行偏好权限", false, this::offerConsent);
             gap(page, 9);
@@ -261,10 +312,13 @@ public final class TravelActivity extends Activity {
                     false,
                     () -> {
                         try {
+                            if (!MemoryKit.samePublisher(
+                                    this, getString(R.string.memorykit_package)))
+                                throw new ActivityNotFoundException();
                             startActivity(
                                     new Intent()
                                             .setClassName(
-                                                    "com.fxp.memorykit",
+                                                    getString(R.string.memorykit_package),
                                                     "com.fxp.memorykit.MainActivity"));
                         } catch (ActivityNotFoundException e) {
                             notice = "请先安装 MemoryKit";
@@ -318,7 +372,7 @@ public final class TravelActivity extends Activity {
                             articleTitle = "";
                             entryId = null;
                             notice = "";
-                            getPreferences(0)
+                            localPreferences()
                                     .edit()
                                     .remove("draft")
                                     .remove("article")
@@ -416,7 +470,7 @@ public final class TravelActivity extends Activity {
             return;
         }
         hideKeyboard();
-        getPreferences(0).edit().putString("draft", draft).apply();
+        localPreferences().edit().putString("draft", draft).apply();
         run("/compose", json("journal", draft), null);
     }
 
@@ -430,7 +484,7 @@ public final class TravelActivity extends Activity {
         if (articleTitle.trim().isEmpty()) articleTitle = "旅行随记";
         if (entryId == null) entryId = java.util.UUID.randomUUID().toString();
         try {
-            JSONArray saved = new JSONArray(getPreferences(0).getString("entries", "[]"));
+            JSONArray saved = new JSONArray(localPreferences().getString("entries", "[]"));
             JSONArray updated = new JSONArray();
             updated.put(
                     new JSONObject()
@@ -442,7 +496,7 @@ public final class TravelActivity extends Activity {
             for (int i = 0; i < saved.length(); i++)
                 if (!entryId.equals(saved.getJSONObject(i).optString("id")))
                     updated.put(saved.getJSONObject(i));
-            if (!getPreferences(0)
+            if (!localPreferences()
                     .edit()
                     .putString("entries", updated.toString())
                     .putString("draft", draft)
@@ -466,7 +520,7 @@ public final class TravelActivity extends Activity {
 
     private void openJournals() {
         try {
-            JSONArray entries = new JSONArray(getPreferences(0).getString("entries", "[]"));
+            JSONArray entries = new JSONArray(localPreferences().getString("entries", "[]"));
             if (entries.length() == 0) {
                 notice = "还没有保存的随记。";
                 draw();
@@ -611,7 +665,7 @@ public final class TravelActivity extends Activity {
             return;
         }
         hideKeyboard();
-        getPreferences(0).edit().putString("tripRequest", tripRequest).apply();
+        localPreferences().edit().putString("tripRequest", tripRequest).apply();
         JSONObject body = json("task", tripRequest);
         try {
             body.put("keepSession", fresh);
@@ -626,7 +680,14 @@ public final class TravelActivity extends Activity {
     }
 
     private void run(String path, JSONObject input, String handle) {
-        if (busy) return;
+        if (busy || connecting) return;
+        if (BuildConfig.SELF_SERVICE
+                && (needsConnection || !agent.enrolled() || agent.userId() == null)) {
+            resumePath = path;
+            resumeBody = input.toString();
+            connectMemoryKit();
+            return;
+        }
         busy = true;
         notice = "";
         draw();
@@ -644,6 +705,8 @@ public final class TravelActivity extends Activity {
                             }
                         }
                         reply = agent.call(path, input, handle);
+                    } catch (MobileAgent.EnrollmentRequired ignored) {
+                        reply = json("status", 401);
                     } catch (Exception ignored) {
                         /* Keep transport errors free of user content. */
                     }
@@ -666,6 +729,16 @@ public final class TravelActivity extends Activity {
     private void handle(String path, JSONObject input, String handle, JSONObject reply) {
         int code = reply.optInt("status");
         JSONObject data = reply.optJSONObject("body");
+        if (code == 401 && BuildConfig.SELF_SERVICE) {
+            needsConnection = true;
+            session = null;
+            planned = false;
+            recalled = "";
+            resumePath = path;
+            resumeBody = input.toString();
+            notice = "请重新连接 MemoryKit，再继续使用。";
+            return;
+        }
         if (code == 403) {
             planned = false;
             recalled = "";
@@ -689,7 +762,8 @@ public final class TravelActivity extends Activity {
         if (path.equals("/authorize")) {
             pending = data.optString("id");
             try {
-                MemoryKit.requestAuthorization(this, pending, CONSENT);
+                MemoryKit.requestAuthorization(
+                        this, getString(R.string.memorykit_package), pending, CONSENT);
             } catch (ActivityNotFoundException e) {
                 notice = "请先安装 MemoryKit";
             }
@@ -729,6 +803,77 @@ public final class TravelActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int code, Intent data) {
         super.onActivityResult(request, code, data);
+        if (request == ENROLLMENT) {
+            connecting = false;
+            if (code != RESULT_OK || data == null) {
+                agent.cancelEnrollment();
+                notice = "本次未连接 MemoryKit，输入仍已保留。";
+                draw();
+                return;
+            }
+            busy = true;
+            draw();
+            network.execute(
+                    () -> {
+                        String uid = null;
+                        try {
+                            uid =
+                                    agent.completeEnrollment(
+                                            data.getStringExtra("install_id"),
+                                            data.getStringExtra("claim"),
+                                            data.getStringExtra("user_id"));
+                        } catch (Exception ignored) {
+                            agent.cancelEnrollment();
+                        }
+                        final String user = uid;
+                        runOnUiThread(
+                                () -> {
+                                    if (isDestroyed() || isFinishing()) return;
+                                    busy = false;
+                                    if (user == null) {
+                                        needsConnection = true;
+                                        notice = "连接尚未完成，请重新连接 MemoryKit。";
+                                        draw();
+                                        return;
+                                    }
+                                    needsConnection = false;
+                                    session = null;
+                                    planned = false;
+                                    recalled = "";
+                                    if (connectionHadIdentity
+                                            && !java.util.Objects.equals(connectionUser, user)) {
+                                        restoreLocal();
+                                        resumePath = null;
+                                        resumeBody = null;
+                                        notice = "已连接当前账号，可以开始新的随记或行程。";
+                                        draw();
+                                        return;
+                                    }
+                                    localPreferences()
+                                            .edit()
+                                            .putString("draft", draft)
+                                            .putString("article", article)
+                                            .putString("articleTitle", articleTitle)
+                                            .putString("tripRequest", tripRequest)
+                                            .apply();
+                                    String path = resumePath, body = resumeBody;
+                                    resumePath = null;
+                                    resumeBody = null;
+                                    if (path != null && body != null)
+                                        try {
+                                            run(path, new JSONObject(body), null);
+                                        } catch (Exception ignored) {
+                                            notice = "已连接，请重新提交这次操作。";
+                                            draw();
+                                        }
+                                    else {
+                                        notice = "已连接 MemoryKit。";
+                                        draw();
+                                    }
+                                });
+                    });
+            return;
+        }
         if (request != CONSENT) return;
         String verdict = MemoryKit.decision(pending, code, data);
         pending = null;

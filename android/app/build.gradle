@@ -1,8 +1,15 @@
 plugins { id 'com.android.application' }
 
+def profile = new groovy.json.JsonSlurper().parse(file(providers.gradleProperty('memoryKitProfile').getOrElse(rootProject.file('public-service.json').absolutePath)))
+def appSuffix = providers.gradleProperty('memoryKitAppSuffix').getOrElse('')
+if (!(appSuffix ==~ /(?:\.[a-zA-Z0-9_]+)*/)) throw new GradleException('Invalid application suffix')
+
 def usbTest = providers.gradleProperty('memoryKitUsbTest').isPresent()
-def origin = usbTest ? 'http://127.0.0.1:18794' : providers.gradleProperty('memoryKitOrigin')
-    .orElse(providers.environmentVariable('MEMORYKIT_PUBLIC_ORIGIN')).getOrElse('')
+def effectiveSuffix = appSuffix + (usbTest ? '.localtest' : '')
+def usbPort = providers.gradleProperty('memoryKitUsbPort').getOrElse('18794')
+if (!(usbPort ==~ /[0-9]{1,5}/) || usbPort.toInteger()<1 || usbPort.toInteger()>65535) throw new GradleException('Invalid USB port')
+def origin = usbTest ? 'http://127.0.0.1:'+usbPort : providers.gradleProperty('memoryKitOrigin')
+    .orElse(providers.environmentVariable('MEMORYKIT_PUBLIC_ORIGIN')).getOrElse(profile.vault)
 if (!usbTest && !(origin ==~ /https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?/)) {
     throw new GradleException('Set memoryKitOrigin or MEMORYKIT_PUBLIC_ORIGIN to the deployment HTTPS origin')
 }
@@ -17,10 +24,13 @@ android {
         minSdk 26
         targetSdk 35
         testInstrumentationRunner 'com.fxp.memorykit.AccountSmoke'
-        if (usbTest) applicationIdSuffix '.localtest'
+        applicationIdSuffix effectiveSuffix
+        manifestPlaceholders = [writerPackage:'com.fxp.memorykit.travel.journal'+effectiveSuffix, plannerPackage:'com.fxp.memorykit.travel.weekend'+effectiveSuffix]
+        resValue 'string','writer_package','com.fxp.memorykit.travel.journal'+effectiveSuffix
+        resValue 'string','planner_package','com.fxp.memorykit.travel.weekend'+effectiveSuffix
         resValue 'string', 'service_origin', origin
-        versionCode 4
-        versionName '1.2.1'
+        versionCode 5
+        versionName '1.3'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
@@ -29,3 +39,7 @@ android {
 }
 
 dependencies { implementation project(':client') }
+
+androidComponents.beforeVariants(androidComponents.selector().withBuildType('release')) { variant ->
+    if (usbTest) variant.enable = false
+}

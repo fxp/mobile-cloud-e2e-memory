@@ -1,5 +1,6 @@
 import { mobileEndpoint } from './mobile.mjs';
 import { textGenerator } from './generate.mjs';
+import { enrolledClients } from './enrollment.mjs';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ const ports = { 'agent-a': 18791, 'agent-b': 18792 };
 if (!Object.hasOwn(ports, role)) throw new Error('Expected agent-a or agent-b');
 const credential = name => readFileSync(path.join(process.env.CREDENTIALS_DIRECTORY, name), 'utf8').trim();
 const revision = createHash('sha256').update(role);
-for (const file of ['./service.mjs', './mobile.mjs', './generate.mjs', '../../cloudflare/agents/worker.mjs', '../../../lib/cloud-envelope.js', '../../../lib/memory-schema.js', '../../../schemas/memorykit-2.schema.json']) {
+for (const file of ['./service.mjs', './mobile.mjs', './generate.mjs', './enrollment.mjs', '../../cloudflare/agents/worker.mjs', '../../../lib/cloud-envelope.js', '../../../lib/memory-schema.js', '../../../schemas/memorykit-2.schema.json']) {
   revision.update(readFileSync(new URL(file, import.meta.url)));
 }
 
@@ -34,8 +35,15 @@ const env = {
 
 // Only fixed operation names, response status and session mode may enter the journal.
 const operations = new Set(['/authorize', '/remember', '/journal', '/compose', '/plan', '/session/close']);
-const mobile = mobileEndpoint(env, JSON.parse(credential('mobile.json')), path.join(process.env.STATE_DIRECTORY, 'replay.sqlite'), agent);
+const legacyClients = JSON.parse(credential('mobile.json'));
+let enrollment;
+try {
+  const privateKey = credential('enrollment.pem');
+  enrollment = enrolledClients(env, privateKey, path.join(process.env.STATE_DIRECTORY, 'clients.sqlite'), legacyClients);
+} catch (error) { if (error.code !== 'ENOENT') throw error; }
+const mobile = mobileEndpoint(env, enrollment ? id => enrollment.client(id) : legacyClients, path.join(process.env.STATE_DIRECTORY, 'replay.sqlite'), agent);
 operations.add('/mobile');
+operations.add('/enroll');
 const maxBodyBytes = 512 * 1024;
 const server = http.createServer(async (input, output) => {
   const operation = operations.has(input.url) ? input.url : 'unknown';
@@ -58,12 +66,13 @@ const server = http.createServer(async (input, output) => {
       method: input.method, headers, body: size ? Buffer.concat(chunks) : undefined,
     });
     let result;
-    if (operation === '/mobile') {
+    if (operation === '/mobile' || operation === '/enroll') {
       let packet;
       if (input.method === 'POST') {
         try { packet = await req.json(); } catch { /* Reject malformed envelopes. */ }
       }
-      result = await mobile(packet);
+      result = operation === '/mobile' ? await mobile(packet) : enrollment && input.method === 'POST' ? await enrollment.enroll(packet)
+        : Response.json({code:'ENROLLMENT_UNAVAILABLE'},{status:503,headers:{'Cache-Control':'no-store'}});
     } else {
       result = await agent.fetch(req, env);
     }

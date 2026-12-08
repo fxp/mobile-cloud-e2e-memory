@@ -1,13 +1,24 @@
 plugins { id 'com.android.application' }
 
+def profile = new groovy.json.JsonSlurper().parse(file(providers.gradleProperty('memoryKitProfile').getOrElse(rootProject.file('public-service.json').absolutePath)))
+def appSuffix = providers.gradleProperty('memoryKitAppSuffix').getOrElse('')
+def usbTest = providers.gradleProperty('memoryKitUsbTest').isPresent()
+def effectiveSuffix = appSuffix + (usbTest ? '.localtest' : '')
+if (!(appSuffix ==~ /(?:\.[a-zA-Z0-9_]+)*/)) throw new GradleException('Invalid application suffix')
+if (usbTest) layout.buildDirectory.set(file('build-usb-test'))
+
 android {
     namespace 'com.fxp.memorykit.travel'
     compileSdk 35
     defaultConfig {
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
+        applicationIdSuffix effectiveSuffix
+        manifestPlaceholders = [memoryKitPackage:'com.fxp.memorykit'+effectiveSuffix]
+        resValue 'string','memorykit_package','com.fxp.memorykit'+effectiveSuffix
+        resValue 'string','planner_package','com.fxp.memorykit.travel.weekend'+effectiveSuffix
         testInstrumentationRunner 'com.fxp.memorykit.travel.TravelFlow'
     }
     buildFeatures { buildConfig true }
@@ -27,10 +38,16 @@ android {
         }
     }
     productFlavors.configureEach { flavor ->
-        def base = providers.gradleProperty("travel${flavor.name.capitalize()}Url").orElse('').get()
-        if (base && !(base ==~ /https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9_-]+)*/))
+        def role = flavor.name == 'writer' ? 'agent-a' : 'agent-b'
+        def port = providers.gradleProperty("memoryKitUsb${flavor.name.capitalize()}Port").getOrElse(flavor.name == 'writer' ? '18795' : '18796')
+        if (!(port ==~ /[0-9]{1,5}/) || port.toInteger()<1 || port.toInteger()>65535) throw new GradleException('Invalid USB port')
+        def base = usbTest ? 'http://127.0.0.1:' + port : providers.gradleProperty("travel${flavor.name.capitalize()}Url").getOrElse(profile.agents[role].origin)
+        if (!usbTest && base && !(base ==~ /https:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9_-]+)*/))
             throw new GradleException('Travel Agent base URL must be HTTPS')
         resValue 'string', 'agent_url', base
+        def publicKey = profile.agents[role].enrollmentKey ?: ''
+        resValue 'string','enrollment_public_key',publicKey
+        buildConfigField 'boolean','SELF_SERVICE',publicKey ? 'true' : 'false'
     }
 }
 dependencies {
@@ -44,3 +61,6 @@ tasks.register('prepareSpeechModel', Exec) {
     outputs.dir file('src/main/assets/model-cn')
 }
 tasks.named('preBuild').configure { dependsOn 'prepareSpeechModel' }
+androidComponents.beforeVariants(androidComponents.selector().withBuildType('release')) { variant ->
+    if (usbTest) variant.enable = false
+}

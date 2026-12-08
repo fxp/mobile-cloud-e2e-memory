@@ -52,6 +52,20 @@ const vault = new EnvelopeVault({
     catch (err) { sql.exec('ROLLBACK'); throw err; }
   },
 });
+let api = vault, identities;
+if (process.env.MEMORYKIT_SELF_SERVICE === '1') {
+  const { SelfService } = require('../../lib/self-service');
+  const { tenantVaults } = require('../../lib/tenant-vaults');
+  const { smsSender } = require('../../lib/sms-provider');
+  const keyFile = process.env.MEMORYKIT_IDENTITY_KEY_FILE;
+  if (!keyFile) throw Error('Set MEMORYKIT_IDENTITY_KEY_FILE');
+  identities = new DatabaseSync(path.join(directory, 'identity.sqlite'));
+  identities.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;');
+  const smsFile = process.env.MEMORYKIT_SMS_FILE;
+  api = new SelfService({ db: identities, legacy: vault, tenant: tenantVaults(path.join(directory, 'users')),
+    secret: fs.readFileSync(keyFile), pairingHashes: hashes,
+    sendSms: smsSender(smsFile ? JSON.parse(fs.readFileSync(smsFile, 'utf8')) : null) });
+}
 const mime = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css',
   webmanifest: 'application/manifest+json', png: 'image/png' };
 async function asset(name, req) {
@@ -63,7 +77,7 @@ async function handle(input, output) {
   try {
     if (!input.url.startsWith('/') || input.url.startsWith('//')) { output.writeHead(400).end(); return; }
     const headers = new Headers();
-    for (const key of ['authorization', 'content-type', 'origin'])
+    for (const key of ['authorization', 'content-type', 'origin', 'x-mk-device', 'x-mk-time', 'x-mk-nonce', 'x-mk-proof'])
       if (input.headers[key]) headers.set(key, input.headers[key]);
     // Only the immediate peer is trusted. Never trust forwarded-IP headers from a client.
     headers.set('CF-Connecting-IP', input.socket.remoteAddress || 'local');
@@ -73,7 +87,7 @@ async function handle(input, output) {
       init.duplex = 'half';
     }
     const result = await serveKit(new Request(publicOrigin.origin + input.url, init),
-      { store: 'sqlite', asset, api: req => vault.fetch(req) });
+      { store: 'sqlite', asset, api: req => api.fetch(req), authMode: identities ? 'phone-device' : 'paired' });
     output.writeHead(result.status, Object.fromEntries(result.headers));
     output.end(Buffer.from(await result.arrayBuffer()));
   } catch {
@@ -85,4 +99,4 @@ const server = tlsCert ? https.createServer({ cert: fs.readFileSync(tlsCert), ke
   : http.createServer(handle);
 server.requestTimeout = 30000;
 server.listen(port, host, () => console.log('MemoryKit ready on port ' + server.address().port + ' (SQLite, agent-envelope-v1)'));
-for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => server.close(() => sql.close()));
+for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => server.close(() => { sql.close(); identities?.close(); }));

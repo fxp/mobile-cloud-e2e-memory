@@ -1,0 +1,4 @@
+Nubia P0110; isolated local HTTP fixture via USB; virtual display.
+Real SMS: false. Real model: false.
+INSTRUMENTATION_RESULT: result=PASS isolated fixture: synthetic SMS/model, native self-enrollment, sharing and revoke
+INSTRUMENTATION_CODE: -1

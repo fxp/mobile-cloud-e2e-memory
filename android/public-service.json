@@ -1,0 +1,13 @@
+{
+  "vault": "https://memorykit-ecs.xiaopingfeng.com",
+  "agents": {
+    "agent-a": {
+      "origin": "https://memorykit-ecs-agent-a.xiaopingfeng.com",
+      "enrollmentKey": "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAn78utng4/kiRh2lDjyeLCFyrYJFdUe48p+K3k1wL9MHlcBapQmEYcdO/Hcu2KwcbcTc5m+3xyDa6c29EqDBT1Xum5FKoqPaumSvO6VGYLny++KuA5Txs28+ZL+rTpPMS7AQSfwU6eAyqCP6oJJWt9dK4X4871+t4AiLWtpOFrXJir/rCmjWG8ZbrDOjKQuapNbAXbypbuAmZVryOiWjnL10lNC2STRpmz9/jRvyfOiQiwSIlWh+0pVRps0h3BMPB3nGLdt+bHPDPYGYnyl03TcNACOcZPL0Sgv28parI59OnWkF2begFmIhj4pdR3wVsf9t7qIThtNBfU7iHyqtETlrIFw4nPPVByWFEiMw4WAfxhvbgnZSeKRP3RIX5fCBkpF3zyU+1lLZyCLUcupCmMdxZHCuSYQrzszFHiGz4hfaFeA4obaidg8QIG7mTSuDp/e9XVsQ+BUZSpyi/33BUFaTeN7rbIp7sKIcIpoSVPvNaNz9FVfGc/AoPbW2HiwxhAgMBAAE="
+    },
+    "agent-b": {
+      "origin": "https://memorykit-ecs-agent-b.xiaopingfeng.com",
+      "enrollmentKey": "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA6cNKMbrxQh/DK6Pfuvh/eIcgS9hazbqY/iyyKGk0ntANMZ3KyMu5OfZ/4gevym9B+veGAP++sfYtudIBS1XLGeINnq6WbZEPnOv4tFYfHBB8XNq895dglxyep5WLS/dMESj7NN4g0iJUGfHveFxiucqa70kVSWHzBG7EYfzo4E14JEpZbASITnBJZEbynuRAWo23Ccg6DpUUXYve1RS2rkH/DOXsraFSMBXs3W+PO7RnRppm301foGoV9YTeFGdb1AOWUxSTFWCQs8JVX0kGrlGcU4aSgWC0OSSz8mDNNdMnN897zsJczLgHCD98UQ5i83/+EwV4Bzahc3wgTZMtkCSiOInzRuSei+bl0Dnw5iwkGk1rcffnTyAq/C2bWh7oZgYzRSUMmDWKiDX/H5HfFR9WiUYjlg6mjkBaMnTaEfBkuXxVpV7lCfKbR4OSKAYlFGIc+MSalbxs8by4uaPJLERPY7hmN7muiSO5fI8n6xmR6+TclaQj9F8fKnvq0NVhAgMBAAE="
+    }
+  }
+}

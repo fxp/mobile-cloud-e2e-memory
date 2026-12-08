@@ -1,4 +1,6 @@
 <resources>
     <item type="id" name="owner_username"/>
     <item type="id" name="owner_password"/>
+    <item type="id" name="owner_phone"/>
+    <item type="id" name="owner_code"/>
 </resources>

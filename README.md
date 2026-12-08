@@ -6,6 +6,10 @@ MemoryKit 让用户决定哪个 Agent 可以读写哪一类记忆。仓库提供
 
 在 Android 手机上体验两款独立的 Agent App，可按[游记手帐与周末路书使用手册](android/travel-apps/README.md)安装和授权。
 
+## 手机号登录与设备自助登记
+
+新用户流程代码已加入可选的移动云自助登记模式：安装后验证手机号，设备自动登记，随后分别批准游记手帐写入、周末路书读取。无需用户填写 URL 或配对密钥。开启服务前必须配置真实短信应用；[部署与操作手册](docs/SELF-SERVICE-ONBOARDING.md)说明配置、信任边界和验收步骤，[验证报告](docs/SELF-SERVICE-ONBOARDING-REPORT.md)区分隔离测试与真实云端验收状态。
+
 ## 在本机试用
 
 在项目根目录使用 Node.js 24 和 npm 运行：

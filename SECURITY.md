@@ -17,6 +17,7 @@ Trust the OS and administrators of every host that processes plaintext. A cloud-
 ## Running the reference implementations
 
 - Use synthetic data with the v1 fixed-code login. The local development listener and Compose port bind to loopback by default. Production authentication, key management, TLS and audit requirements depend on the deployment.
+- The optional self-service mode on the standalone mobile-cloud Vault uses a separate tenant SQLite file for each phone-verified user. Its SMS/device identities are distinct from the v1 development fixed-code login. Production has no fixed-code fallback. See [self-service boundaries](docs/SELF-SERVICE-ONBOARDING.md#安全边界).
 - Use a separate instance for each owner with the single-user paired and envelope services. Distribute each Agent's own credentials and content key separately.
 - Keep backups of encrypted records and the corresponding key material under separate access controls. Restoring a cloud database may restore earlier grants and sessions. Reconcile revocations before reopening that instance.
 - Run acceptance scripts that change grants or delete test records against a dedicated test instance. The local test suite manages its own temporary data.
