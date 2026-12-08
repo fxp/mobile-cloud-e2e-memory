@@ -65,7 +65,7 @@ for role in agent-a agent-b; do
 done
 set -o pipefail
 COPYFILE_DISABLE=1 tar czf - deploy/mobilecloud/agents/service.mjs deploy/mobilecloud/agents/mobile.mjs deploy/mobilecloud/agents/generate.mjs \
-  deploy/cloudflare/agents/worker.mjs lib/cloud-envelope.js \
+  deploy/cloudflare/agents/worker.mjs lib/cloud-envelope.js lib/memory-schema.js schemas/memorykit-2.schema.json \
   deploy/mobilecloud/systemd/memorykit-agent@.service deploy/mobilecloud/systemd/install-agents \
   -C "$profile" agent-a/invoke.key agent-a/pairing.key agent-a/travel.public.pem \
   agent-b/invoke.key agent-b/pairing.key agent-b/travel.private.pem |

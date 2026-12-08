@@ -11,7 +11,7 @@ const ports = { 'agent-a': 18791, 'agent-b': 18792 };
 if (!Object.hasOwn(ports, role)) throw new Error('Expected agent-a or agent-b');
 const credential = name => readFileSync(path.join(process.env.CREDENTIALS_DIRECTORY, name), 'utf8').trim();
 const revision = createHash('sha256').update(role);
-for (const file of ['./service.mjs', './mobile.mjs', './generate.mjs', '../../cloudflare/agents/worker.mjs', '../../../lib/cloud-envelope.js']) {
+for (const file of ['./service.mjs', './mobile.mjs', './generate.mjs', '../../cloudflare/agents/worker.mjs', '../../../lib/cloud-envelope.js', '../../../lib/memory-schema.js', '../../../schemas/memorykit-2.schema.json']) {
   revision.update(readFileSync(new URL(file, import.meta.url)));
 }
 

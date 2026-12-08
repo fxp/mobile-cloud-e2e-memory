@@ -216,6 +216,8 @@ def main():
             cmd = ["docker", "run", "--rm", "--read-only", "--cap-drop=ALL", "--workdir", "/client",
                    "-v", str(ROOT / "examples/paired-travel.js") + ":/client/examples/paired-travel.js:ro",
                    "-v", str(ROOT / "lib/cloud-envelope.js") + ":/client/lib/cloud-envelope.js:ro",
+                   "-v", str(ROOT / "lib/memory-schema.js") + ":/client/lib/memory-schema.js:ro",
+                   "-v", str(ROOT / "schemas/memorykit-2.schema.json") + ":/client/schemas/memorykit-2.schema.json:ro",
                    "-v", str((opts.profile / who).resolve()) + ":/pair:ro",
                    "-e", "MEMORYKIT_URL=" + url, "-e", "MEMORYKIT_AGENT_KEY_FILE=/pair/pairing.key",
                    "-e", "MEMORYKIT_ENVELOPE_KEY_FILE=/pair/" + Path(env["MEMORYKIT_ENVELOPE_KEY_FILE"]).name,
