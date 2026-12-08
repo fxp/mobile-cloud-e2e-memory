@@ -41,7 +41,7 @@
     "eos:bucket": "node scripts/eos-bucket.js",
     "eos:check": "node scripts/eos-check.js",
     "mysql:init": "node scripts/mysql-init.js",
-    "test:local": "npm test && npm run test:mobilecloud && npm run test:memorykit && npm run test:travel && npm run test:cloud-agent && node --test test/standalone-vault.test.mjs && npm run test:self-service",
+    "test:local": "npm test && npm run test:mobilecloud && npm run test:memorykit && npm run test:travel && npm run test:cloud-agent && node --test test/standalone-vault.test.mjs test/memory-schema.test.mjs && npm run test:self-service",
     "test:self-service": "node --test test/self-service.test.cjs test/self-service-agents.test.mjs"
   },
   "engines": {

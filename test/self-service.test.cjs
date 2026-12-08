@@ -149,6 +149,27 @@ test('revocation during asynchronous session issuance cannot leave a usable toke
   assert.equal(f.sql.prepare('SELECT count(*) n FROM access').get().n,0);
 });
 
+test('device removal while an owner request yields blocks its later grant mutation',async t=>{
+  const f=fixture();t.after(()=>f.close());const d=device(),other=device();
+  const first=await f.login('13800000001',d);f.advance(61000);
+  const second=await f.login('13800000001',other),owner=f.api.owner.bind(f.api);
+  let resume,started;const paused=new Promise(resolve=>{started=resolve;});
+  f.api.owner=async(...args)=>{
+    const result=await owner(...args);
+    if(new URL(args[0].url).pathname==='/v1/mk/grants'){
+      started();await new Promise(resolve=>{resume=resolve;});
+    }
+    return result;
+  };
+  const mutation=f.call('/v1/mk/grants','PUT',{agent_id:'agent-b',type,read:true},first.token,d);
+  await paused;
+  assert.equal((await f.call('/v1/devices/'+d.id,'DELETE',{},second.token,other)).status,200);
+  resume();assert.equal((await mutation).status,401);
+  const grants=await f.call('/v1/mk/agents','GET',undefined,second.token,other);
+  assert.equal(grants.status,200);
+  assert.equal(f.tenant(first.userId).grant('agent-b',type)?.read||0,0);
+});
+
 test('per-user SQLite vaults persist independently and reject transplanted ciphertext',async t=>{
   const fs=require('node:fs'),{tmpdir}=require('node:os'),path=require('node:path');
   const {tenantVaults}=require('../lib/tenant-vaults');
@@ -168,6 +189,15 @@ test('per-user SQLite vaults persist independently and reject transplanted ciphe
   assert.equal((await restarted(two).fetch(req('GET','/v1/mk/memories/'+record.id,stranger))).status,404);
   for(const file of fs.readdirSync(directory))assert.equal(fs.readFileSync(path.join(directory,file)).includes(Buffer.from('Synthetic private tenant content')),false);
   assert.throws(()=>restarted('../escape'));
+});
+
+test('self-service accepts expanded memorykit/2 envelopes without weakening other body limits',async t=>{
+  const f=fixture();t.after(()=>f.close());const d=device(),owner=await f.login('13800000001',d),a=await f.enroll(owner,d,'agent-a');
+  const content='\u0000'.repeat(65536),record=envelope.seal(type,content,publicPem,undefined,owner.userId);
+  assert.ok(Buffer.byteLength(JSON.stringify(record))>96*1024);
+  assert.equal((await f.call('/v1/mk/memories','POST',record,a.token)).status,201);
+  assert.equal(envelope.open(record,type,record.id,privatePem,owner.userId),content);
+  assert.equal((await f.call('/v1/enroll','POST',{padding:'x'.repeat(100*1024)},owner.token,d)).status,413);
 });
 
 test('CMCC SMS adapter requires TLS and returns only generic delivery failures',async()=>{

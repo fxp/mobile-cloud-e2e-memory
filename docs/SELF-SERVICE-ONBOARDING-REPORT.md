@@ -1,6 +1,6 @@
 # 手机号与设备自助登记验证报告
 
-日期：2026-12-08（北京时间）。源代码分支：`feat/self-service-onboarding`，初始基于 `main@a00cf32`，随后整合 `main@dfb1673` 的 memorykit/2 schema 更新。原生隔离证据来自整合前运行，整合后的复测另行记录。
+日期：2026-12-08（北京时间）。源代码分支：`feat/self-service-onboarding`，初始基于 `main@a00cf32`，随后整合 `main@dfb1673` 的 memorykit/2 schema 更新。本报告证据来自整合后及撤销竞争修正后的最后一次通过运行。
 
 本轮已通过本机接口回归和努比亚 P0110 上的原生隔离全流程。短信及文本模型由独立测试 fixture 替代，后端在 Mac 回环端口运行，手机通过专用 USB 转发访问。本报告不代表真实短信发送成功或移动云新版本已验收。真实短信应用、签名及模板仍待登录移动云控制台核实；新功能未开启到生产，未合并 main。
 
@@ -15,7 +15,7 @@
 | 检查 | 结果与边界 |
 | --- | --- |
 | `npm run check`、`npm run test:local` | 通过；现有本机、移动云适配、MemoryKit、出行、云 Agent、独立 Vault 与自助登记回归均通过 |
-| 新增安全套件 `npm run test:self-service` | 9 项通过；包括一次性 OTP、过期/限流、设备签名和重放、租户隔离、密文上下文绑定、立即设备撤销、并发签发撤销、登记信封篡改与跨安装会话拒绝 |
+| 新增安全套件 `npm run test:self-service` | 11 项通过；包括一次性 OTP、过期/限流、设备签名和重放、租户隔离、密文上下文绑定、立即设备撤销、并发签发撤销、并发授权变更撤销、登记信封篡改、跨安装会话拒绝和 memorykit/2 扩展信封大小兼容 |
 | Android 构建 | 授权 App、writer、planner 的 debug 构建及隔离测试 instrumentation 构建通过；release 尚未签名分发 |
 | 努比亚原生操作 | 完整通过，使用专用 `.selftest.localtest` 包；没有给 App 导入管理员配对文件 |
 | 密文落盘 | 用户一两条记录、用户二零条，所有实际记录均为加密信封；持久化及 Agent 凭据库密文由接口测试另行覆盖 |
@@ -37,7 +37,7 @@
 | 7 | 退出授权 App，登录第二个合成账号；B 重新连接当前账号 | 旧登记 `/plan → 401`；重新登记201；新账号 `/plan → 200, fresh`，默认09:00，无第一账号偏好 |
 | 8 | 在「我的设备」移除当前设备，再回到 B | `/v1/devices/:id → 200`；B `/plan → 401, resumed`；原生界面提示重新连接 |
 
-[完整脱敏收据](evidence/self-service-onboarding/evidence.json)只保留固定操作名、状态和会话模式；不含正文、验证码、令牌、真实手机号、设备序列号或用户 ID。[原生测试结果](evidence/self-service-onboarding/result.txt)、[APK SHA-256](evidence/self-service-onboarding/apk-digests.json)与[相对步骤时间](evidence/self-service-onboarding/steps.json)用于复核本轮隔离运行。
+[完整脱敏收据](evidence/self-service-onboarding/evidence.json)只保留固定操作名、状态和会话模式；不含正文、验证码、令牌、真实手机号、设备序列号或用户 ID。[原生测试结果](evidence/self-service-onboarding/result.txt)、[APK SHA-256](evidence/self-service-onboarding/apk-digests.json)、[后端和测试源码 SHA-256](evidence/self-service-onboarding/source-sha256.json)与[相对步骤时间](evidence/self-service-onboarding/steps.json)用于复核本轮隔离运行。
 
 ### A 从文字整理随记
 
