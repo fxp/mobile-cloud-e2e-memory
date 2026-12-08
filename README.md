@@ -45,6 +45,7 @@ npm run memorykit:service
 - 记忆正文的来源、证据、有效时间与可选置信度使用 [`memorykit/2` schema](docs/MEMORY-SCHEMA-RESEARCH.md)，标注随正文加密。
 - Android 端包含授权 App、客户端 SDK 和示例助手。构建时指定自己的 HTTPS 服务，用户可以在助手发起申请后逐项批准。[Android 构建](docs/ANDROID-APP.md) · [申请与回调](docs/AGENT-CONSENT.md)
 - 独立 Vault 和云端 Agent 可分别部署。部署模板中的 `example.org` 地址需换成自己控制的域名。云端验收脚本会变更授权并清理合成记录，请使用专用测试实例。[部署手册](deploy/mobilecloud/README.md)
+- 云平台和存储后端的兼容实现集中在 [`adapter/`](adapter/README.md)；部署入口仍位于 `deploy/`。
 
 ## 开发与验证
 

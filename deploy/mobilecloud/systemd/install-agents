@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 profile=${1:?Usage: install-agents /run/path-with-agent-profiles}
 base=/opt/memorykit-agents
-files=(deploy/mobilecloud/agents/generate.mjs deploy/mobilecloud/agents/mobile.mjs deploy/mobilecloud/agents/service.mjs deploy/cloudflare/agents/worker.mjs lib/cloud-envelope.js lib/memory-schema.js schemas/memorykit-2.schema.json)
+files=(deploy/mobilecloud/agents/generate.mjs deploy/mobilecloud/agents/mobile.mjs deploy/mobilecloud/agents/service.mjs deploy/cloudflare/agents/worker.mjs adapter/model/bigmodel.mjs adapter/transport/agent-vault.mjs adapter/transport/loopback-vault.mjs lib/cloud-envelope.js lib/memory-schema.js schemas/memorykit-2.schema.json)
 unit=deploy/mobilecloud/systemd/memorykit-agent@.service
 test -x /opt/memorykit/runtime/node-24.22.3
 systemctl is-active --quiet memorykit-vault

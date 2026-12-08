@@ -4,9 +4,8 @@ const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
-const { randomBytes } = require('node:crypto');
-const { DatabaseSync } = require('node:sqlite');
-const { EnvelopeVault, serveKit } = require('../../lib/envelope-vault');
+const { serveKit } = require('../../lib/envelope-vault');
+const { openNodeSqliteVault } = require('../../adapter/vault/node-sqlite');
 
 process.umask(0o077);
 const directory = process.env.MEMORYKIT_DATA_DIR;
@@ -35,23 +34,7 @@ if (host !== '127.0.0.1' && !tlsCert && process.env.MEMORYKIT_TLS_TERMINATED !==
   throw Error('Configure TLS or explicitly enable a trusted TLS ingress');
 
 fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-const sql = new DatabaseSync(path.join(directory, 'vault.sqlite'));
-sql.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;');
-sql.exec('CREATE TABLE IF NOT EXISTS instance (slot INTEGER PRIMARY KEY CHECK(slot=1), owner_id TEXT NOT NULL)');
-sql.prepare('INSERT OR IGNORE INTO instance VALUES(1,?)').run('u_' + randomBytes(10).toString('hex'));
-const vault = new EnvelopeVault({
-  env, userId: sql.prepare('SELECT owner_id FROM instance WHERE slot=1').get().owner_id,
-  db: {
-    schema: ddl => sql.exec(ddl),
-    rows: (query, ...args) => sql.prepare(query).all(...args),
-    run: (query, ...args) => sql.prepare(query).run(...args).changes,
-  },
-  transaction(fn) {
-    sql.exec('BEGIN IMMEDIATE');
-    try { const result = fn(); sql.exec('COMMIT'); return result; }
-    catch (err) { sql.exec('ROLLBACK'); throw err; }
-  },
-});
+const { vault, close: closeVault } = openNodeSqliteVault(directory, env);
 const mime = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css',
   webmanifest: 'application/manifest+json', png: 'image/png' };
 async function asset(name, req) {
@@ -85,4 +68,4 @@ const server = tlsCert ? https.createServer({ cert: fs.readFileSync(tlsCert), ke
   : http.createServer(handle);
 server.requestTimeout = 30000;
 server.listen(port, host, () => console.log('MemoryKit ready on port ' + server.address().port + ' (SQLite, agent-envelope-v1)'));
-for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => server.close(() => sql.close()));
+for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => server.close(closeVault));

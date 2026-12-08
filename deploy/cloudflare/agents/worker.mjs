@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual, hkdfSync, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import envelope from '../../../lib/cloud-envelope.js';
+import { requestVault as vault } from '../../../adapter/transport/agent-vault.mjs';
 
 const type = 'mk.type.preference.travel';
 const memories = '/v1/mk/memories';
@@ -26,27 +27,6 @@ function unwrapSession(env, handle) {
     if (expires > Date.now() && typeof token === 'string') return token;
   } catch { /* Return the same error for expired and invalid handles. */ }
   fail(401, 'INVALID_SESSION');
-}
-
-async function vault(env, path, token, body) {
-  let target = 'https://memorykit.internal';
-  let client = env.MEMORYKIT;
-  if (env.MEMORYKIT_ORIGIN) {
-    const origin = new URL(env.MEMORYKIT_ORIGIN);
-    if (origin.protocol !== 'https:' || origin.origin !== env.MEMORYKIT_ORIGIN)
-      fail(503, 'INVALID_VAULT_ORIGIN');
-    target = origin.origin;
-    client = globalThis;
-  }
-  const reply = await client.fetch(target + path, {
-    method: body ? 'POST' : 'GET', redirect: 'manual',
-    headers: { ...(token && { Authorization: 'Bearer ' + token }), ...(body && { 'Content-Type': 'application/json' }) },
-    body: body && JSON.stringify(body),
-  });
-  if (!reply.headers.get('Content-Type')?.includes('application/json')) fail(502, 'VAULT_NON_JSON_' + reply.status);
-  const data = await reply.json();
-  if (!reply.ok) fail(reply.status, data.code || 'VAULT_REQUEST_FAILED');
-  return data;
 }
 
 async function perform(env, path, input, token) {
