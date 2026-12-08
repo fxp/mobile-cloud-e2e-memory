@@ -1,19 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
 import kit from '../../lib/envelope-vault.js';
+import { createCloudflareVault } from '../../adapter/vault/cloudflare.mjs';
 
 export class MemoryVault extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    const sql = ctx.storage.sql;
-    this.vault = new kit.EnvelopeVault({
-      db: {
-        schema: ddl => sql.exec(ddl),
-        rows: (query, ...args) => sql.exec(query, ...args).toArray(),
-        run: (query, ...args) => sql.exec(query, ...args).rowsWritten,
-      },
-      transaction: fn => ctx.storage.transactionSync(fn), env,
-      userId: 'u_' + ctx.id.toString().slice(0, 20),
-    });
+    this.vault = createCloudflareVault(ctx, env);
   }
   fetch(req) { return this.vault.fetch(req); }
 }

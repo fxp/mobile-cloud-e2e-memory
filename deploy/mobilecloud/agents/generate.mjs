@@ -1,5 +1,5 @@
 // The configured model is a plaintext processing endpoint. No credentials or content enter logs.
-const endpoint = 'https://open.bigmodel.cn/api/paas/v4/chat/completions';
+import { completeBigModelJson } from '../../../adapter/model/bigmodel.mjs';
 const error = (code, reason = '-') => {
   // Both values are fixed enums/status numbers from this module, never provider text.
   console.warn('model_error', code, reason);
@@ -82,28 +82,15 @@ export function textGenerator(key, model = 'glm-4.7-flash', transport = fetch) {
     const shape = purpose === 'plan'
       ? '严格只输出 JSON，格式 {"title":"短标题","days":[{"day":1,"activities":[{"minutes":90,"activity":"活动与交通建议"}]}],"notes":["待确认事项"]}。day 从1连续编号。每天最多8项，每项15到240整数分钟。不要输出 body、钟点或时段名称，所有时间由程序安排。活动文字中禁止上午/下午/晚上等时段，禁止几点或hh:mm，不能写固定发车、抵达时间。活动和标题不得包含时刻。首日活动总时长不得超过 first_day_max_minutes，后续每天不得超过900分钟。未知出发地和交通耗时写为待确认建议，不假设已抵达目的地。'
       : '严格只输出一个 JSON 对象，包含 title 和 body 两个非空字符串。body 使用普通文本和换行，不使用 Markdown。';
-    let response;
-    try {
-      response = await transport(endpoint, {
-        method: 'POST',
-        signal: AbortSignal.timeout(45000),
-        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model, stream: false, max_tokens: 1800, temperature: 0.2,
-          thinking: { type: 'disabled' }, response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: instructions + ' ' + shape },
-            { role: 'user', content: JSON.stringify(departure ? { ...input, first_day_start: clock(departure.minutes), first_day_max_minutes: 1440 - departure.minutes } : input) },
-          ],
-        }),
-      });
-    } catch { throw error('MODEL_UNAVAILABLE', 'TRANSPORT'); }
-    if (!response.ok) throw error('MODEL_UNAVAILABLE', 'HTTP_' + response.status);
     let result;
     try {
-      const json = await response.json();
-      if (json.choices?.[0]?.finish_reason !== 'stop') throw Error();
-      result = JSON.parse(json.choices[0].message.content);
+      result = await completeBigModelJson({
+        key, model, instructions: instructions + ' ' + shape,
+        input: departure ? { ...input, first_day_start: clock(departure.minutes), first_day_max_minutes: 1440 - departure.minutes } : input,
+        transport,
+      });
+    } catch (cause) { throw error(cause.code || 'MODEL_UNAVAILABLE', cause.reason || 'TRANSPORT'); }
+    try {
       if (typeof result.title !== 'string' || !result.title.trim() || result.title.length > 100 ||
           (purpose !== 'plan' && (typeof result.body !== 'string' || !result.body.trim() || result.body.length > 16000))) throw Error();
     } catch { throw error('MODEL_INVALID_RESPONSE'); }

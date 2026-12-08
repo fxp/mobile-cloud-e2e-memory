@@ -5,13 +5,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import agent from '../../cloudflare/agents/worker.mjs';
+import { loopbackVault } from '../../../adapter/transport/loopback-vault.mjs';
 
 const role = process.env.AGENT_ID;
 const ports = { 'agent-a': 18791, 'agent-b': 18792 };
 if (!Object.hasOwn(ports, role)) throw new Error('Expected agent-a or agent-b');
 const credential = name => readFileSync(path.join(process.env.CREDENTIALS_DIRECTORY, name), 'utf8').trim();
 const revision = createHash('sha256').update(role);
-for (const file of ['./service.mjs', './mobile.mjs', './generate.mjs', '../../cloudflare/agents/worker.mjs', '../../../lib/cloud-envelope.js', '../../../lib/memory-schema.js', '../../../schemas/memorykit-2.schema.json']) {
+for (const file of ['./service.mjs', './mobile.mjs', './generate.mjs', '../../cloudflare/agents/worker.mjs', '../../../adapter/model/bigmodel.mjs', '../../../adapter/transport/agent-vault.mjs', '../../../adapter/transport/loopback-vault.mjs', '../../../lib/cloud-envelope.js', '../../../lib/memory-schema.js', '../../../schemas/memorykit-2.schema.json']) {
   revision.update(readFileSync(new URL(file, import.meta.url)));
 }
 
@@ -24,12 +25,7 @@ const env = {
   AGENT_ID: role, VERSION: { id: revision.digest('hex').slice(0, 16) },
   PAIRING_KEY: credential('pairing.key'), INVOKE_KEY: credential('invoke.key'),
   CONTENT_KEY: credential('content.pem'),
-  MEMORYKIT: {
-    fetch(url, init) {
-      const { pathname, search } = new URL(url);
-      return fetch(vaultOrigin + pathname + search, { ...init, signal: AbortSignal.timeout(15000) });
-    },
-  },
+  MEMORYKIT: loopbackVault(vaultOrigin),
 };
 
 // Only fixed operation names, response status and session mode may enter the journal.

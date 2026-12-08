@@ -28,7 +28,7 @@
     "test:memorykit:console": "node --test test/memorykit-console.test.js",
     "test:memorykit:remote": "node test/memorykit-remote.js",
     "init": "node scripts/init.js",
-    "check": "node --check server.js && node --check config.js && node --check lib/auth.js && node --check lib/crypto.js && node --check lib/memory.js && node --check lib/store.js",
+    "check": "node --check server.js && node --check config.js && node --check lib/auth.js && node --check lib/crypto.js && node --check lib/memory.js && node --check lib/store.js && for file in adapter/storage/*.js adapter/auth/*.js adapter/model/*.mjs adapter/transport/*.mjs adapter/vault/*.js adapter/vault/*.mjs; do node --check \"$file\" || exit 1; done",
     "test": "node test/e2e.js",
     "test:remote": "node test/e2e-remote.js",
     "test:agent-decrypt": "node test/e2e-agent-decrypt.js",
@@ -41,7 +41,7 @@
     "eos:bucket": "node scripts/eos-bucket.js",
     "eos:check": "node scripts/eos-check.js",
     "mysql:init": "node scripts/mysql-init.js",
-    "test:local": "npm test && npm run test:mobilecloud && npm run test:memorykit && npm run test:travel && npm run test:cloud-agent && node --test test/standalone-vault.test.mjs"
+    "test:local": "npm test && npm run test:mobilecloud && npm run test:memorykit && npm run test:travel && npm run test:cloud-agent && node --test test/cloud-adapters.test.mjs test/standalone-vault.test.mjs"
   },
   "engines": {
     "node": ">=18"
