@@ -197,8 +197,8 @@
           <p class="eyebrow">TECHNICAL ARCHITECTURE</p>
           <h2 id="architecture-title">一份记忆，怎样安全地跨越两个助手？</h2>
           <p>
-            手机负责授权，两个云端 Agent 分别写入和读取。MemoryKit
-            逐次核验权限，在云端只保存加密信封。
+            手机负责授权，两个云端 Agent 分别写入和读取。移动云 ECS 上的
+            MemoryKit Vault 使用 SQLite，逐次核验权限并保存加密信封。
           </p>
         </div>
         <figure class="architecture-diagram" aria-describedby="architecture-caption">
@@ -233,9 +233,9 @@
                   <span>核对 Agent、会话、类别和当前写入权限。</span>
                 </li>
                 <li class="architecture-vault">
-                  <span class="architecture-node-type">ECS 加密卷 · SQLite</span>
-                  <strong>Vault · 加密信封</strong>
-                  <span>保存密文及必要元数据，不持有正文解密私钥。</span>
+                  <span class="architecture-node-type">移动云 ECS · 持久化层</span>
+                  <strong>SQLite 数据库 · LUKS2 加密卷</strong>
+                  <span>保存密文信封、授权、会话和审计；不持有正文解密私钥。</span>
                 </li>
               </ol>
             </div>
@@ -251,9 +251,9 @@
                   <span>Agent B 发起读取；服务每次核对当前权限。</span>
                 </li>
                 <li class="architecture-vault">
-                  <span class="architecture-node-type">同一 ECS 密文库</span>
-                  <strong>Vault · 加密信封</strong>
-                  <span>从加密卷中取出密文记录，返回给获准的 B。</span>
+                  <span class="architecture-node-type">同一移动云 ECS 持久化层</span>
+                  <strong>SQLite 数据库 · LUKS2 加密卷</strong>
+                  <span>从同一个库取出密文信封，返回给获准的 B。</span>
                 </li>
                 <li>
                   <span class="architecture-node-type">北京移动云 ECS · 正文处理端点</span>
