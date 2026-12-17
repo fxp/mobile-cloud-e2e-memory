@@ -37,6 +37,7 @@
       >
       <nav aria-label="主导航">
         <a href="#how">工作方式</a>
+        <a href="#architecture">技术架构</a>
         <a href="#features">产品特点</a>
         <a href="#demo">真机演示</a>
         <a
@@ -185,6 +186,94 @@
             </div>
           </article>
         </div>
+      </section>
+
+      <section
+        class="architecture-section"
+        id="architecture"
+        aria-labelledby="architecture-title"
+      >
+        <div class="section-heading">
+          <p class="eyebrow">TECHNICAL ARCHITECTURE</p>
+          <h2 id="architecture-title">一份记忆，怎样安全地跨越两个助手？</h2>
+          <p>
+            手机负责授权，两个云端 Agent 分别写入和读取。MemoryKit
+            逐次核验权限，在云端只保存加密信封。
+          </p>
+        </div>
+        <figure class="architecture-diagram" aria-describedby="architecture-caption">
+          <div class="architecture-control">
+            <span class="architecture-tag">用户控制端 · Android</span>
+            <div>
+              <h3>MemoryKit 授权 App</h3>
+              <p>确认 Agent 身份、记忆类别及读写范围；撤销后，下一次访问重新核验。</p>
+            </div>
+            <span class="architecture-control-link" aria-hidden="true">↓ 授权状态作用于两条路径</span>
+          </div>
+          <div class="architecture-paths">
+            <div class="architecture-path architecture-write">
+              <div class="architecture-path-heading">
+                <span class="architecture-path-number">01</span>
+                <div><h3>写入路径</h3><p>从游记中保存明确的出行习惯</p></div>
+              </div>
+              <ol class="architecture-steps">
+                <li>
+                  <span class="architecture-node-type">手机 App</span>
+                  <strong>游记手帐</strong>
+                  <span>随记留在手机；将用户输入加密传给 Agent A。</span>
+                </li>
+                <li>
+                  <span class="architecture-node-type">北京移动云 ECS · 正文处理端点</span>
+                  <strong>Agent A · 写入</strong>
+                  <span>提取明确偏好，以 AES-256-GCM 和类别公钥封装记忆。</span>
+                </li>
+                <li>
+                  <span class="architecture-node-type">ECS · MemoryKit Vault</span>
+                  <strong>身份与写入授权</strong>
+                  <span>核对 Agent、会话、类别和当前写入权限。</span>
+                </li>
+                <li class="architecture-vault">
+                  <span class="architecture-node-type">ECS 加密卷 · SQLite</span>
+                  <strong>Vault · 加密信封</strong>
+                  <span>保存密文及必要元数据，不持有正文解密私钥。</span>
+                </li>
+              </ol>
+            </div>
+            <div class="architecture-path architecture-read">
+              <div class="architecture-path-heading">
+                <span class="architecture-path-number">02</span>
+                <div><h3>读取路径</h3><p>新会话按当前授权召回偏好</p></div>
+              </div>
+              <ol class="architecture-steps">
+                <li>
+                  <span class="architecture-node-type">ECS · MemoryKit Vault</span>
+                  <strong>身份与读取授权</strong>
+                  <span>Agent B 发起读取；服务每次核对当前权限。</span>
+                </li>
+                <li class="architecture-vault">
+                  <span class="architecture-node-type">同一 ECS 密文库</span>
+                  <strong>Vault · 加密信封</strong>
+                  <span>从加密卷中取出密文记录，返回给获准的 B。</span>
+                </li>
+                <li>
+                  <span class="architecture-node-type">北京移动云 ECS · 正文处理端点</span>
+                  <strong>Agent B · 读取</strong>
+                  <span>持类别私钥解密，并结合本次任务生成行程。</span>
+                </li>
+                <li>
+                  <span class="architecture-node-type">手机 App</span>
+                  <strong>周末路书</strong>
+                  <span>接收加密响应，在手机显示规划结果。</span>
+                </li>
+              </ol>
+            </div>
+          </div>
+          <figcaption id="architecture-caption">
+            图示为本页 Android 演示使用的云端密文模式。手机流量经 Cloudflare HTTPS / VPC Service 到达北京移动云 ECS。Agent A、B
+            及接入的文本模型会处理正文；Vault 可见类别、身份和访问记录等元数据。撤销阻止后续读取，已交付的内容无法远程收回。
+            <a href="https://github.com/fxp/mobile-cloud-e2e-memory/blob/main/SECURITY.md" target="_blank" rel="noopener">查看信任边界 ↗</a>
+          </figcaption>
+        </figure>
       </section>
 
       <section
